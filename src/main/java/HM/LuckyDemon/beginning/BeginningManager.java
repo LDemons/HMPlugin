@@ -113,8 +113,12 @@ public class BeginningManager implements Listener {
 
     /** Cerrado durante el Death Train (desde el dia 50, como en el original). La lluvia normal no lo cierra. */
     public boolean isClosed() {
-        return GameManager.getInstance().getDay() >= ENTER_DAY && overworld().hasStorm()
-                && overworld().getPersistentDataContainer().has(deathTrainKey);
+        return GameManager.getInstance().getDay() >= ENTER_DAY && isDeathTrain();
+    }
+
+    /** Hay Death Train: tormenta en el Overworld que empezo por una muerte (la lluvia normal no cuenta). */
+    public boolean isDeathTrain() {
+        return overworld().hasStorm() && overworld().getPersistentDataContainer().has(deathTrainKey);
     }
 
     /** Lo llama la muerte de un jugador al empezar o alargar el Death Train: cierra y saca a todos. */
@@ -376,7 +380,7 @@ public class BeginningManager implements Listener {
     }
 
     /** Objeto del loot: probabilidad en %, cantidad minima y maxima. */
-    private record Loot(ItemStack item, int chance, int min, int max) {
+    public record Loot(ItemStack item, int chance, int min, int max) {
         Loot(Material mat, int chance, int min, int max) {
             this(new ItemStack(mat), chance, min, max);
         }
@@ -386,7 +390,7 @@ public class BeginningManager implements Listener {
      * Los objetos del original (sin flechas ni el structure void) mas botellas de experiencia, con mas cantidad y
      * probabilidad (Nacho lo pidio).
      */
-    private static final List<Loot> LOOT = List.of(
+    public static final List<Loot> LOOT = List.of(
             new Loot(Material.DIAMOND, 70, 24, 40),
             new Loot(Material.GOLDEN_APPLE, 70, 4, 10),
             new Loot(Material.GOLD_INGOT, 60, 40, 64),
@@ -413,26 +417,37 @@ public class BeginningManager implements Listener {
                 if (netherite != null) inv.setItem(i, it.withType(netherite));
             }
         }
+        // DÍA 60: ya no hay loot
+        if (HM.LuckyDemon.managers.GameManager.getInstance().getDay() < 60) rollLoot(inv, LOOT, random);
+        chest.getPersistentDataContainer().set(lootedKey, PersistentDataType.BYTE, (byte) 1);
+        chest.update();
+    }
+
+    /**
+     * Llena un cofre vacío (si trae algo no se toca): 2 o 3 tiradas, cada objeto sale una vez como mucho y se
+     * reparte en 1 a 3 montones (los que no se apilan, uno por hueco). También lo usa The Labyrinth.
+     */
+    public static void rollLoot(Inventory inv, List<Loot> table, Random random) {
         List<Integer> free = new ArrayList<>();
-        // DÍA 60: ya no hay loot (sin huecos libres no se tira nada)
-        for (int i = 0; i < inv.getSize() && inv.isEmpty()
-                && HM.LuckyDemon.managers.GameManager.getInstance().getDay() < 60; i++) free.add(i);
+        for (int i = 0; i < inv.getSize() && inv.isEmpty(); i++) free.add(i);
         java.util.Collections.shuffle(free, random);
         Set<Loot> rolled = new HashSet<>();
         // Se sigue tirando hasta tener al menos MIN_LOOT objetos distintos (salian cofres con solo manzanas)
         for (int roll = random.nextInt(2) + 2; !free.isEmpty() && (roll > 0 || rolled.size() < MIN_LOOT); roll--) {
-            for (Loot loot : LOOT) {
+            for (Loot loot : table) {
                 if (random.nextInt(100) >= loot.chance() || !rolled.add(loot)) continue;
                 int amount = loot.min() + random.nextInt(loot.max() - loot.min() + 1);
-                for (int piles = Math.min(amount, random.nextInt(3) + 1); piles > 0 && !free.isEmpty(); piles--) {
-                    int part = piles == 1 ? amount : 1 + random.nextInt(amount - piles + 1);
+                int max = loot.item().getMaxStackSize();
+                // Al menos los montones necesarios para que ninguno pase del stack (las manzanas del laberinto)
+                int piles = Math.max(Math.min(amount, random.nextInt(3) + 1), (amount + max - 1) / max);
+                for (; piles > 0 && !free.isEmpty(); piles--) {
+                    int lo = Math.max(1, amount - (piles - 1) * max), hi = Math.min(max, amount - (piles - 1));
+                    int part = piles == 1 ? amount : lo + random.nextInt(hi - lo + 1);
                     inv.setItem(free.removeLast(), loot.item().asQuantity(part));
                     amount -= part;
                 }
             }
         }
-        chest.getPersistentDataContainer().set(lootedKey, PersistentDataType.BYTE, (byte) 1);
-        chest.update();
     }
 
     // ========== MOBS ==========
@@ -529,9 +544,27 @@ public class BeginningManager implements Listener {
      */
     @EventHandler(ignoreCancelled = true)
     public void onQuantumExplosion(org.bukkit.event.entity.EntityDamageByEntityEvent e) {
-        if (e.getDamager() instanceof Creeper c && c.getPersistentDataContainer().has(quantumKey)) {
-            e.setDamage(e.getDamage() * QUANTUM_DAMAGE_MULTIPLIER);
+        if (!(e.getDamager() instanceof Creeper c) || !c.getPersistentDataContainer().has(quantumKey)) return;
+        // Ender Quantum Creeper (dia 60) fuera de The Beginning: rompe bloques con potencia 120, pero dana como un
+        // creeper electrico normal (potencia 6) a la misma distancia
+        if (!c.getWorld().getName().equals(WORLD_NAME) && c.getExplosionRadius() >= 60) {
+            double d = c.getLocation().distance(e.getEntity().getLocation());
+            if (d >= 12) {
+                e.setCancelled(true);
+                return;
+            }
+            e.setDamage(e.getDamage() * explosionCurve(d, 12) / explosionCurve(d, 2.0 * c.getExplosionRadius() * 2));
+            return;
         }
+        // Desde el dia 60 el x5 solo queda en The Beginning
+        if (GameManager.getInstance().getDay() >= 60 && !c.getWorld().getName().equals(WORLD_NAME)) return;
+        e.setDamage(e.getDamage() * QUANTUM_DAMAGE_MULTIPLIER);
+    }
+
+    /** Dano vanilla de una explosion sin obstaculos a distancia d; range = potencia x 2. */
+    private static double explosionCurve(double d, double range) {
+        double i = Math.max(0, 1 - d / range);
+        return (i * i + i) / 2 * 7 * range + 1;
     }
 
     /**

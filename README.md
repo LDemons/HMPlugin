@@ -5,11 +5,12 @@ Plugin de Paper (26.3, Java 25) inspirado en Permadeath, a estilo propio. Cada d
 ## Base (siempre)
 
 - 3 vidas por jugador. Al perder una sale una animacion de corazon roto (requiere el resource pack, que el plugin envia solo al entrar).
+- Al morir todos ven la cabeza del jugador recibiendo un golpe con "Una vida menos" (o "¡Permadeath!" si era la ultima).
 - Sin vidas: permadeath y no puede volver a entrar (los op si).
 - Mensajes y sonido de muerte propios, cabeza del jugador al morir, corazones en el tab, menciones en el chat (`@jugador`, `@everyone`) y avisos a Discord.
 - En el tab y en el chat cada jugador sale con la cabeza de su skin y un corazon con sus vidas: verde 3, amarillo 2, rojo 1, gris 0.
 - Sin PvP hasta el dia 40.
-- **Death Train**: cada muerte desata (o alarga) una tormenta electrica. Dura tantas horas como el dia actual y la cuenta vuelve a 1 cada 25 dias (dia 26 = 1 h). Con tormenta no se puede dormir.
+- **Death Train**: cada muerte desata (o alarga) una tormenta electrica. Dura tantas horas como el dia actual; el dia 25 la cuenta vuelve a 1 h (dia 26 = 2 h) y desde el 50 sube 30 min por dia (dia 50 = 30 min, dia 51 = 1 h). Con tormenta no se puede dormir.
 - Portal al End bloqueado hasta el dia 30.
 
 ## Dia 1
@@ -19,7 +20,7 @@ Plugin de Paper (26.3, Java 25) inspirado en Permadeath, a estilo propio. Cada d
 
 ## Dia 10
 
-- Mas mobs hostiles en el Overworld y el End: el tope pasa de 70 a 120 (el Nether queda en 70). En el Overworld y el Nether los mobs aparecen mas despacio (no reaparecen al instante al matarlos). Nunca mas de 8 magma cubes naturales alrededor de cada jugador.
+- Mas mobs hostiles en el Overworld y el End: el tope pasa de 70 a 120 (el Nether queda en 70). En el Overworld y el Nether los mobs aparecen mas despacio (no reaparecen al instante al matarlos). Nunca mas de 8 magma cubes ni 12 Sulfur Cubes naturales alrededor de cada jugador.
 - Para pasar la noche hay que ser al menos 4 jugadores conectados.
 - Aranas con 1 a 3 efectos aleatorios (Speed III, Fuerza IV, Salto V, Regeneracion IV, Resistencia III, Invisibilidad, Glowing o Caida Lenta).
 - Creaking con Fuerza I y Speed I.
@@ -43,7 +44,7 @@ Plugin de Paper (26.3, Java 25) inspirado en Permadeath, a estilo propio. Cada d
 
 ## Dia 25
 
-- Durante el Death Train todos los mobs hostiles tienen Fuerza I, Speed I y Resistencia I.
+- Durante el Death Train todos los mobs (de todos los mundos) tienen Fuerza I, Speed I y Resistencia I.
 - Aranas con 5 efectos.
 - Creaking con Fuerza II y Speed III.
 - **Giga Slime** (tamano 15, vida x2) y **Giga Magma Cube** (tamano 16).
@@ -137,6 +138,8 @@ Desde aqui los mobs especiales llevan nombre propio (sale en las muertes).
 ## Dia 50
 - Los totems tienen 5% de probabilidad de fallar.
 - **Modo UHC**: durante el Death Train no hay regeneracion natural de vida en ningun mundo.
+- Durante el Death Train los mobs tienen Fuerza II, Speed II y Resistencia II.
+- El Death Train vuelve a empezar: 30 min por dia (dia 50 = 30 min, dia 51 = 1 h...).
 - Los ravagers de las raids ya no sueltan totem.
 - Ganar una raid da Hero of the Village solo 5 minutos.
 - Romper un bloque quita medio corazon, salvo con herramientas de netherite (las de The Beginning).
@@ -175,7 +178,7 @@ Desde aqui los mobs especiales llevan nombre propio (sale en las muertes).
 - Esqueletos de clase mas fuertes: Guerrero con 50 corazones; Infernal con hacha de diamante Fire Aspect XX y Filo XXV; Asesino con ballesta Filo L; Tactico con arco Punch L y Power XL; Pesadilla con arco Power LX.
 - **Wither Skeleton Emperador**: 1 de cada 50 wither skeletons del Nether. 40 corazones, estandarte y armadura de oro, arco con Power C y Punch V. Las flechas no le hacen dano. 50% de soltar una espada de netherite irrompible.
 - **Strider Jinete**: todo strider adulto lleva un Piglin Brute encima.
-- **Gigantes** en los Plains (1 de cada 500 zombies): 300 corazones, golpes que quitan muchisima vida y sueltan el **Arco de Gigante** (Power X).
+- **Gigantes** en los Plains (1 de cada 250 zombies): 300 corazones, golpes que quitan muchisima vida y sueltan el **Arco de Gigante** (Power X).
 - La **Hyper Golden Apple +** pide 8 bloques de oro en cada casilla (64 en total) y la manzana dorada al centro.
 
 ## Dia 60
@@ -193,12 +196,11 @@ Desde aqui los mobs especiales llevan nombre propio (sale en las muertes).
 - Gigantes y Wither Skeleton Emperadores son 4 veces mas comunes, pero no sueltan nada.
 - Te ahogas 10 veces mas rapido.
 - Todos pierden otros 4 corazones de vida maxima (8 menos en total).
-
 - **Orbe de Vida**: el dia 60, de 16:00 a 00:00, una barra muestra el tiempo que queda para craftearlo (64 de cada material y un corazon del mar; solo se puede durante el contador). Desde el dia 61, quien no lo lleve encima pierde 8 corazones (queda casi sin vida).
 - Se bloquean casi todos los slots del inventario (quedan libres 6 de la barra y 1 del inventario). La **Reliquia del Comienzo** los libera todos: Reliquia del Fin al centro, 4 shulker shells en las esquinas y 32 bloques de diamante en cada lado (se gastan los 32). Con solo la Reliquia del Fin se liberan los mismos de antes, salvo la mano izquierda.
 - Los mobs ya no tienen Resistencia al Fuego, pero sus armas queman: Fire Aspect II en las de cuerpo a cuerpo y Flame en arcos y ballestas.
 - Las perlas de ender tardan el doble en recargar.
-- Todos los creepers son **Ender Quantum Creepers**: electricos, invisibles y con una explosion enorme.
+- Todos los creepers son **Ender Quantum Creepers**: electricos, invisibles y con una explosion enorme que rompe muchisimo, aunque solo hacen el dano de un creeper electrico normal. Los Quantum Creepers que queden ya no hacen x5 de dano (salvo en The Beginning).
 - Romper un bloque quita 8 corazones (no con herramientas de netherite).
 - **Snow Golems Hostiles**: el 20% de los mobs hostiles de los biomas nevados.
 - Los Vex tienen Fuerza III y 7 de dano; los Endermans, Fuerza X.
@@ -210,6 +212,33 @@ Desde aqui los mobs especiales llevan nombre propio (sale en las muertes).
 - Los aldeanos son Vindicators, tambien los que ya existian.
 - La arena de almas da Slowness III por 30 s.
 - **Ultra Esqueletos**: Guerrero (diamante Proteccion V, arco Power L, 50 corazones), Infernal (hacha Fire Aspect XX y Filo C, 50 corazones), Asesino (ballesta Filo C, Speed IV, 30 corazones), Tactico (arco Punch L y Power CX, 30 corazones), Pesadilla (arco Power CL, 30 corazones), **Demoniaco** (cuero azul, sus flechas explotan, 50 corazones), **Cientifico** (cuero verde, flechas de Lentitud III, Debilidad, Glowing y Veneno III 3 min, 50 corazones) y, 1 de cada 100, **Definitivo** (arco Power XXXMMDCCLXV, Speed II, 200 corazones, no despawnea).
+
+## Dia 70
+
+- Los Hoglins son **Piglin Brutes** y los Glow Squids son **Wardens** (y salen 4 veces menos).
+- Las abejas son **Allays Explosivos**, y los Allays sueltan su **TNT Encantada** al morir (antes del 70 no sueltan nada).
+- **Creeper Kamikaze**: la mitad de los creepers; muy rapidos, explotan al instante pero flojo. La otra mitad siguen siendo Ender Quantum Creepers.
+- Los Wardens le tienen miedo a las campanas: al sonar una, huyen.
+- Ancient Cities: manzanas doradas de a 64 y 64 bloques de oro.
+- La lluvia ya no da ceguera: ahora da Bad Omen V (10 min).
+- Si te quedas AFK 5 minutos te ahogas hasta que te muevas.
+- Al intentar dormir, 5% de **pesadilla**: 10 segundos en el Nether.
+- Desde la capa 20 hacia abajo se tiene Slow Falling.
+- Los cofres tienen 30% de explotar al abrirlos; al abrir cualquier ventana (cofre, horno, mesa...) 20% de que te caiga un rayo.
+- Los dias impares tu barra de inventario se invierte (1 <-> 9).
+- El fuego no se apaga salvo metiendote al agua o tirandote una botella de agua.
+- El sol te quema como a los zombies (el casco te protege, pero se gasta).
+- Las Ender Pearls hacen el triple de dano al caer.
+- Picar da hambre, y los bloques tienen 20% de explotar al romperlos (con Silk Touch no).
+- Solo se pueden comer manzanas doradas: lo demas da Veneno y Dano Instantaneo.
+- Cada 30 minutos jugados explota una TNT a tus pies y tu experiencia vuelve a 0; cada 10 minutos te cae un yunque (suena 5 segundos antes).
+- **Antibombas**: 8 TNT Encantadas alrededor de una mena de esmeralda de pizarra profunda. Llevandola encima, la TNT de cada 30 minutos no explota.
+- Algunas noches (10%) llueven slimes medianos durante 1 minuto.
+- Muy de vez en cuando, el chunk donde estas se vuelve arena.
+- Los bloques de magma dan Wither IV al pisarlos (aunque vayas agachado o con Resistencia al Fuego), y tambien el golpe de un Sulfur Cube, que lleva magma dentro.
+- Los gatos y ocelotes son **Creaking Felinos**.
+- Quien pierde su ultima vida deja un **Maniqui** con su skin, su armadura y lo que tenia en las manos, que ataca a los vivos y nunca desaparece. Tiene la vida de un jugador y al matarlo suelta todo su inventario.
+- **The Labyrinth**: en el techo del Nether hay un arco verde que lleva a un laberinto infinito. Muros de 70 de alto y 5 de ancho que no se rompen, con un techo invisible encima (no se puede subir ni volar por arriba). Se llega a un gran oasis de unos 200x200 bloques en el centro, con lago y arboles altos, y salidas a los 4 lados; al salir el pasto se va mezclando poco a poco con musgo y tierra hasta quedar en piedra. Hay barriles con loot (casi siempre de 1 stack y medio a 3 stacks y medio de manzanas doradas) y Plan B Potions arrojadizas (Resistencia V 5 s) en algunos callejones sin salida, en campamentos abandonados (fogata apagada, troncos, telaranas y cosas tiradas), y solo se vuelve a casa por los portales verdes que hay al azar, que tienen un rayo de faro verde hasta el cielo y pasto alrededor como el oasis. Salen Arañas Gigantes, Blazes, Breezes y Armadillos. No se cierra con el Death Train. Dentro siempre es de noche y tienes Speed III. Hay telaranas por las paredes, el techo y las esquinas, y puentes de hojas de muralla a muralla, como lianas viejas gigantes, con enredaderas y lianas con bayas colgando.
 
 ## Logros
 
@@ -226,5 +255,5 @@ Salen en el menu de logros (tecla L), pestana **HM**.
 
 ## Comandos
 
-- `/hm` (alias `/permadeath`): `items`, `day`, `awake`, `mensaje`, `lives`, `resetlives`, `addlife`, `reducestorm`, `resetdifficulty`, `resethealth`, `netheriteArmor`, `finalmsg`, `beginning [tp]` (OP: donde esta el portal a The Beginning y si esta abierto; con `tp` te lleva), `evento` (OP: gira la tragamonedas de eventos), `infernal` (OP: herramientas de netherite irrompibles y armadura de Netherite Infernal completa), `manzanas` (OP: una Super y una Hyper Golden Apple +).
+- `/hm` (alias `/permadeath`): `items`, `day`, `awake`, `mensaje`, `lives`, `resetlives`, `addlife`, `reducestorm`, `resetdifficulty`, `resethealth`, `netheriteArmor`, `finalmsg`, `beginning [tp]` (OP: donde esta el portal a The Beginning y si esta abierto; con `tp` te lleva), `labyrinth [tp|entrar]` (OP: donde esta el arco a The Labyrinth; `tp` te lleva al arco, `entrar` al oasis), `evento` (OP: gira la tragamonedas de eventos), `infernal` (OP: herramientas de netherite irrompibles y armadura de Netherite Infernal completa), `manzanas` (OP: una Super y una Hyper Golden Apple +), `slimes` (OP: empieza una lluvia de slimes, dia 70+), `timers` (cuanto falta para el Wither, la TNT, la experiencia y el AFK; `timers on` lo muestra a la derecha con iconos animados, `timers off` lo quita).
 - `/hmreload` (alias `/hmr`), permiso `hmplugin.reload`.

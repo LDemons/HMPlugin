@@ -96,6 +96,9 @@ public class DifficultyManager {
                     slowRespawn && currentDay >= 10 ? MONSTER_SPAWN_TICKS : -1);
             world.setTicksPerSpawns(org.bukkit.entity.SpawnCategory.AMBIENT, ticks);
             world.setTicksPerSpawns(org.bukkit.entity.SpawnCategory.WATER_ANIMAL, ticks);
+            // DÍA 70: los glow squids pasan a Warden (mismo problema que los calamares)
+            world.setTicksPerSpawns(org.bukkit.entity.SpawnCategory.WATER_UNDERGROUND_CREATURE,
+                    currentDay >= 70 ? TRANSFORMED_SPAWN_TICKS : -1);
         }
     }
 
@@ -122,12 +125,16 @@ public class DifficultyManager {
                         continue;
 
                     // DÍA 40: ceguera 1 min bajo la lluvia. La tarea corre cada 2 s: 1/5000 = 1/10000 por segundo.
-                    // DÍA 50: 300/10000 por segundo, como el original (600 de 10000 cada 2 s)
+                    // DÍA 50: como el original, 300/10000 cada 1,5 s (su tarea corre cada 30 ticks) = 400/10000 cada
+                    // 2 s. Antes había 30/5000, 7 veces menos de lo que decía este comentario
                     if (currentDay >= 40 && player.getWorld().hasStorm()
                             && player.getLocation().getBlockY() >= player.getWorld()
                                     .getHighestBlockYAt(player.getLocation())
-                            && random.nextInt(5000) < (currentDay >= 50 ? 30 : 1)) {
-                        player.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 20 * 60, 0));
+                            && random.nextInt(10000) < (currentDay >= 50 ? 400 : 2)) {
+                        // DÍA 70: la lluvia ya no ciega, da Bad Omen V (10 min, como el de los raiders desde el 40)
+                        player.addPotionEffect(currentDay >= 70
+                                ? new PotionEffect(PotionEffectType.BAD_OMEN, 20 * 60 * 10, 4)
+                                : new PotionEffect(PotionEffectType.BLINDNESS, 20 * 60, 0));
                     }
 
                     // DÍA 50: Slowness II sobre arena de almas (3 s, se renueva mientras siga encima)
@@ -190,6 +197,9 @@ public class DifficultyManager {
                                 && ground.getRelative(0, 2, 0).isPassable()) {
                             Creeper creeper = (Creeper) w.spawnEntity(ground.getLocation().add(0.5, 1, 0.5),
                                     EntityType.CREEPER);
+                            // Estos siempre son Ender Quantum: que el día 70 no los haga Kamikaze
+                            creeper.getPersistentDataContainer().set(new org.bukkit.NamespacedKey(plugin, "kamikaze"),
+                                    org.bukkit.persistence.PersistentDataType.BYTE, (byte) 0);
                             applyMobEffects(creeper);
                             makeEnderQuantumCreeper(creeper);
                         }
@@ -358,10 +368,38 @@ public class DifficultyManager {
             entity.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, forever, 0));
         } else if (entity instanceof Creeper creeper) {
             // Como el original: todo creeper es Ender Quantum Creeper (eléctrico, invisible, explosión del Quantum)
-            // con la mecha a la mitad
-            makeEnderQuantumCreeper(creeper);
-            creeper.setMaxFuseTicks(15);
+            // con la mecha a la mitad. DÍA 70: la mitad son Creeper Kamikaze
+            if (currentDay >= 70 && kamikazeRoll(creeper)) {
+                makeKamikaze(creeper);
+            } else {
+                makeEnderQuantumCreeper(creeper);
+                creeper.setMaxFuseTicks(15);
+            }
         }
+    }
+
+    /** Se decide una sola vez por creeper (los efectos se pueden aplicar dos veces). 0 = no lo es. */
+    private boolean kamikazeRoll(Creeper creeper) {
+        org.bukkit.NamespacedKey key = new org.bukkit.NamespacedKey(plugin, "kamikaze");
+        Byte roll = creeper.getPersistentDataContainer().get(key, org.bukkit.persistence.PersistentDataType.BYTE);
+        if (roll == null) {
+            roll = (byte) (random.nextBoolean() ? 1 : 0);
+            creeper.getPersistentDataContainer().set(key, org.bukkit.persistence.PersistentDataType.BYTE, roll);
+        }
+        return roll == 1;
+    }
+
+    /** DÍA 70: Creeper Kamikaze: Velocidad III, explota al instante y con poca fuerza (potencia 2; un creeper, 3). */
+    private void makeKamikaze(Creeper creeper) {
+        creeper.setPowered(false); // deshace lo del 30 y el 50 (eléctrico, Quantum, Ender)
+        creeper.getPersistentDataContainer().remove(new org.bukkit.NamespacedKey(plugin, "quantum_creeper"));
+        creeper.getPersistentDataContainer().remove(new org.bukkit.NamespacedKey(plugin, "ender_creeper"));
+        creeper.removePotionEffect(PotionEffectType.INVISIBILITY);
+        creeper.removePotionEffect(PotionEffectType.SPEED);
+        creeper.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, PotionEffect.INFINITE_DURATION, 2));
+        creeper.setMaxFuseTicks(1);
+        creeper.setExplosionRadius(2);
+        setSpecialName(creeper, "Creeper Kamikaze", net.kyori.adventure.text.format.NamedTextColor.RED);
     }
 
     /**
@@ -714,11 +752,49 @@ public class DifficultyManager {
         }
     }
 
+    /**
+     * DÍA 70: Warden en lugar de un glow squid. Como mucho 2 a 64 bloques: al cancelar los glow squids su tope
+     * nunca se llena y saldrían sin parar.
+     */
+    public void spawnGlowWarden(org.bukkit.Location loc) {
+        // Menos comunes: solo 1 de cada 4 glow squids llega a salir (como Warden)
+        if (random.nextInt(4) == 0 && loc.getNearbyEntitiesByType(org.bukkit.entity.Warden.class, 64).size() < 2) {
+            applyMobEffects((LivingEntity) loc.getWorld().spawnEntity(loc, EntityType.WARDEN));
+        }
+    }
+
     /** DÍA 40: cambia el mob por otro. Devuelve true si lo reemplazó. Corre antes de los efectos del 30. */
     private boolean replaceDay40Mob(LivingEntity entity) {
         if (entity.getPersistentDataContainer().has(new org.bukkit.NamespacedKey(plugin, "transformed_mob"),
                 org.bukkit.persistence.PersistentDataType.BYTE)) {
             return false;
+        }
+        // DÍA 70: hoglins -> Piglin Brutes, glow squids -> Wardens, abejas -> Allays (Explosivos, por el día 30)
+        if (currentDay >= 70) {
+            switch (entity.getType()) {
+                case HOGLIN -> {
+                    ((org.bukkit.entity.PiglinAbstract) replaceMob(entity, EntityType.PIGLIN_BRUTE))
+                            .setImmuneToZombification(true);
+                    return true;
+                }
+                case GLOW_SQUID -> {
+                    spawnGlowWarden(entity.getLocation());
+                    entity.remove();
+                    return true;
+                }
+                case BEE -> {
+                    replaceMob(entity, EntityType.ALLAY);
+                    return true;
+                }
+                // Gatos y ocelotes -> Creaking (también los gatos que salen de lobos desde el 40)
+                case CAT, OCELOT -> {
+                    setSpecialName(replaceMob(entity, EntityType.CREAKING), "Creaking Felino",
+                            net.kyori.adventure.text.format.NamedTextColor.DARK_GRAY);
+                    return true;
+                }
+                default -> {
+                }
+            }
         }
         // DÍA 50: pollos -> silverfish (en vez de ravager), salmones -> pufferfish invulnerables (máx. 2 a 15
         // bloques, como el original) y 1% de los pillagers -> evoker
@@ -789,7 +865,7 @@ public class DifficultyManager {
                 case ZOMBIE -> {
                     org.bukkit.block.Biome biome = entity.getLocation().getBlock().getBiome();
                     if ((biome == org.bukkit.block.Biome.PLAINS || biome == org.bukkit.block.Biome.SUNFLOWER_PLAINS)
-                            && random.nextInt(currentDay >= 60 ? 125 : 500) == 0) { // DÍA 60: x4
+                            && random.nextInt(currentDay >= 60 ? 62 : 250) == 0) { // 1/250 (Nacho; el original 1/500), DÍA 60: 1/62
                         makeGiant((LivingEntity) entity.getWorld().spawnEntity(entity.getLocation(), EntityType.GIANT));
                         entity.remove();
                         return true;
@@ -1311,6 +1387,12 @@ public class DifficultyManager {
      * DÍA 30: Transformar Piglin a Hoglin
      */
     private void transformPiglinToHoglin(org.bukkit.entity.Piglin piglin) {
+        // DÍA 70: todos los hoglins son Piglin Brutes, también los que salen de piglins
+        if (currentDay >= 70) {
+            ((org.bukkit.entity.PiglinAbstract) replaceMob(piglin, EntityType.PIGLIN_BRUTE))
+                    .setImmuneToZombification(true);
+            return;
+        }
         org.bukkit.Location loc = piglin.getLocation();
         org.bukkit.World world = piglin.getWorld();
 
@@ -1366,7 +1448,8 @@ public class DifficultyManager {
         // TNT en la mano
         org.bukkit.inventory.EntityEquipment equipment = allay.getEquipment();
         if (equipment != null) {
-            equipment.setItemInMainHand(new org.bukkit.inventory.ItemStack(org.bukkit.Material.TNT));
+            // El Allay suelta lo que tiene en la mano aunque el drop sea 0: Day70Listener.onAllayDeath lo quita antes del 70
+            equipment.setItemInMainHand(HM.LuckyDemon.items.HMItems.createEnchantedTnt());
             equipment.setItemInMainHandDropChance(0.0f);
         }
 
@@ -1443,6 +1526,20 @@ public class DifficultyManager {
             int amplifier = getAmplifierForEffect(effectType);
             spider.addPotionEffect(new PotionEffect(effectType, duration, amplifier));
         }
+    }
+
+    /**
+     * The Labyrinth: Araña Gigante con los efectos de las arañas de su día (5 al azar desde el 25), pero sin pasar a
+     * araña de cueva ni llevar jinete (Nacho lo pidió así).
+     */
+    public void makeGiantSpider(Spider spider, double scale) {
+        List<PotionEffectType> effects = getAvailableEffects();
+        for (int i = 0; i < 5 && !effects.isEmpty(); i++) {
+            PotionEffectType type = effects.remove(random.nextInt(effects.size()));
+            spider.addPotionEffect(new PotionEffect(type, PotionEffect.INFINITE_DURATION, getAmplifierForEffect(type)));
+        }
+        spider.getAttribute(org.bukkit.attribute.Attribute.SCALE).setBaseValue(scale);
+        setSpecialName(spider, "Araña Gigante", net.kyori.adventure.text.format.NamedTextColor.DARK_GREEN);
     }
 
     private List<PotionEffectType> getAvailableEffects() {
@@ -2103,18 +2200,13 @@ public class DifficultyManager {
     }
 
     /**
-     * Calcula las horas de Death Train según el sistema de reset cada 25 días
-     * Día 25 = 1hr, Día 26 = 2hr, ..., Día 49 = 24hr, Día 50 = 1hr, etc.
+     * Segundos de Death Train que suma cada muerte (como el original): dia 1-24 = 1 h por dia,
+     * dia 25 reinicia (25 = 1 h ... 49 = 25 h), dia 50 reinicia a 30 min por dia (50 = 30 min, 51 = 1 h...).
      */
-    public int getStormHoursForCurrentDay() {
-        // Si es día 0, no hay tormenta
-        if (currentDay == 0) {
-            return 0;
-        }
-
-        // Reset cada 25 días: día 1-24 = 1-24hr, día 25 = 1hr, día 26 = 2hr, etc.
-        int effectiveDay = ((currentDay - 1) % 25) + 1;
-        return effectiveDay;
+    public int getStormSecondsForCurrentDay() {
+        if (currentDay >= 50) return (currentDay - 49) * 1800;
+        if (currentDay >= 25) return (currentDay - 24) * 3600;
+        return Math.max(0, currentDay) * 3600;
     }
 
     /**

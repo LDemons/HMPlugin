@@ -13,6 +13,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 public class HMPlugin extends JavaPlugin {
     private DifficultyManager difficultyManager;
     private HM.LuckyDemon.beginning.BeginningManager beginningManager;
+    private HM.LuckyDemon.labyrinth.LabyrinthManager labyrinthManager;
     private HM.LuckyDemon.utils.ResourcePackServer resourcePackServer;
 
     private static HMPlugin instance;
@@ -73,6 +74,9 @@ public class HMPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new HM.LuckyDemon.events.PermadeathDemonListener(), this);
         getServer().getPluginManager().registerEvents(new HM.LuckyDemon.events.Day50Listener(), this);
         getServer().getPluginManager().registerEvents(new HM.LuckyDemon.events.Day60Listener(), this);
+        getServer().getPluginManager().registerEvents(new HM.LuckyDemon.events.Day70Listener(), this);
+        getServer().getPluginManager().registerEvents(new HM.LuckyDemon.utils.TimerBoard(), this);
+        getServer().getPluginManager().registerEvents(new HM.LuckyDemon.events.MannequinListener(), this);
 
         // DÍA 40+: Modificaciones de loot
         getServer().getPluginManager().registerEvents(new HM.LuckyDemon.events.Day40LootListener(), this);
@@ -106,6 +110,11 @@ public class HMPlugin extends JavaPlugin {
         beginningManager = new HM.LuckyDemon.beginning.BeginningManager(this);
         getServer().getPluginManager().registerEvents(beginningManager, this);
         beginningManager.setup();
+
+        // The Labyrinth (se crea el dia 70, igual que The Beginning)
+        labyrinthManager = new HM.LuckyDemon.labyrinth.LabyrinthManager(this);
+        getServer().getPluginManager().registerEvents(labyrinthManager, this);
+        labyrinthManager.setup();
 
         // Activar KeepInventory si el día actual es >= 20
         int currentDay = HM.LuckyDemon.managers.GameManager.getInstance().getDay();
@@ -144,5 +153,9 @@ public class HMPlugin extends JavaPlugin {
 
     public HM.LuckyDemon.beginning.BeginningManager getBeginningManager() {
         return beginningManager;
+    }
+
+    public HM.LuckyDemon.labyrinth.LabyrinthManager getLabyrinthManager() {
+        return labyrinthManager;
     }
 }

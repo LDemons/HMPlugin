@@ -17,6 +17,13 @@ public class RecipeManager {
                 registerSkullToNotch(); // DÍA 20
                 registerChorusToDragonBreath(); // DÍA 40
                 registerShulkerBoxToShells(); // DÍA 40 (Day40CraftListener la bloquea antes del 40 o con la caja llena)
+                // DÍA 70 (Day40CraftListener la bloquea antes): 8 TNT Encantadas y una mena de esmeralda de pizarra
+                registerShaped("antibomb", HMItems.createAntibomb(),
+                                "TTT",
+                                "TET",
+                                "TTT",
+                                'T', new org.bukkit.inventory.RecipeChoice.ExactChoice(HMItems.createEnchantedTnt()),
+                                'E', Material.DEEPSLATE_EMERALD_ORE);
         }
 
         public static final String SHULKER_SHELLS_KEY = "shulker_box_to_shells";

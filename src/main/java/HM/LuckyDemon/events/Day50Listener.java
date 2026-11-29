@@ -193,7 +193,7 @@ public class Day50Listener implements Listener {
      */
     @EventHandler(ignoreCancelled = true)
     public void onEat(org.bukkit.event.player.PlayerItemConsumeEvent e) {
-        if (!day50()) return;
+        if (!day50() || GameManager.getInstance().getDay() >= 70) return; // DÍA 70: Day70Listener.onEat
         Player p = e.getPlayer();
         int forever = PotionEffect.INFINITE_DURATION;
         List<PotionEffect> effects = switch (e.getItem().getType()) {

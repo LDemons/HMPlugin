@@ -30,6 +30,14 @@ public class LootModifierListener implements Listener {
 
         // DÍA 20+: 64 de oro en Ancient Cities y un totem en los cofres de Trial Chambers (no en las vaults)
         if (table.startsWith("chests/ancient_city")) {
+            // DÍA 70: las manzanas doradas salen de a 64 y el oro son 64 bloques
+            if (GameManager.getInstance().getDay() >= 70) {
+                e.getLoot().forEach(item -> {
+                    if (item != null && item.getType() == Material.GOLDEN_APPLE) item.setAmount(64);
+                });
+                e.getLoot().add(new ItemStack(Material.GOLD_BLOCK, 64));
+                return;
+            }
             e.getLoot().add(new ItemStack(Material.GOLD_INGOT, 64));
         } else if (table.startsWith("chests/trial_chambers/") && e.getInventoryHolder() instanceof Chest) {
             e.getLoot().add(new ItemStack(Material.TOTEM_OF_UNDYING, 1));

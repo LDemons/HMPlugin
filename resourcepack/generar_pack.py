@@ -1,4 +1,4 @@
-"""Genera el resource pack de HMPlugin: animacion de corazon roto (pixel art en lienzo de 48x48).
+"""Genera el resource pack de HMPlugin: animacion de corazon roto (pixel art en lienzo de 64x48).
 
 Uso: python resourcepack/generar_pack.py [carpeta_preview]
 Salida: src/main/resources/HMPack.zip (va dentro del jar; el plugin lo sirve y lo envia al entrar)
@@ -15,10 +15,10 @@ from pathlib import Path
 
 from PIL import Image
 
-SIZE = 48
+W, H = 64, 48       # ancho de mas: al partirse, las mitades salen 7 px por cada lado
 FONT_HEIGHT = 40   # alto en la pantalla (unidades de fuente; el titulo lo multiplica x4)
 R = 12.0           # radio del corazon en pixeles a escala 1
-CX, CY = 24.0, 25.4
+CX, CY = 32.0, 25.4
 FIRST_CHAR = 0xE000
 NAMESPACE = "hmplugin"
 
@@ -124,8 +124,8 @@ def render_heart(img, scale=1.0, crack=0.0, main_crack=True, branches=False, fla
             return u >= crack_u(v)
         return True
 
-    for y in range(SIZE):
-        for x in range(SIZE):
+    for y in range(H):
+        for x in range(W):
             if not member(x, y):
                 continue
             edge = not all(member(x + ox, y + oy) for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
@@ -146,7 +146,7 @@ def make_frames(branches, shake=False):
     frames = []
 
     def new():
-        return Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+        return Image.new("RGBA", (W, H), (0, 0, 0, 0))
 
     # Aparece, late dos veces, se agrieta, destello
     for sc in (0.3, 0.7, 1.12, 1.0, 1.0, 1.15, 1.05, 1.0, 1.15, 1.0):
@@ -188,14 +188,14 @@ def make_frames(branches, shake=False):
             for oy in range(s[5]):
                 for ox in range(s[5]):
                     x, y = int(s[0]) + ox, int(s[1]) + oy
-                    if 0 <= x < SIZE and 0 <= y < SIZE:
+                    if 0 <= x < W and 0 <= y < H:
                         px[x, y] = s[4] + (alpha,)
         frames.append(img)
 
     # Minecraft recorta las columnas transparentes de la derecha al medir el ancho del glifo y eso
     # descentra la imagen. Un pixel con alpha 1 (el shader de texto no dibuja alpha < 0.1) fija el ancho.
     for img in frames:
-        img.putpixel((SIZE - 1, 0), (0, 0, 0, 1))
+        img.putpixel((W - 1, 0), (0, 0, 0, 1))
     return frames
 
 
@@ -203,8 +203,8 @@ def pale(img):
     """Version palida (ultima vida): mezcla cada color con un rosa grisaceo. El alpha no se toca."""
     out = img.copy()
     px = out.load()
-    for y in range(SIZE):
-        for x in range(SIZE):
+    for y in range(H):
+        for x in range(W):
             r, g, b, a = px[x, y]
             if a:
                 px[x, y] = (int(r * 0.5 + 225 * 0.5), int(g * 0.5 + 200 * 0.5), int(b * 0.5 + 205 * 0.5), a)
@@ -287,6 +287,85 @@ def add_slot(files, tex):
     return images
 
 
+# Iconos de /hm timers (barra lateral, TimerBoard.java): 4 fotogramas cada uno, chars E300 + icono*4 + fotograma.
+# Orden: Wither (azul-morado, flotando), TNT (parpadea), orbe de experiencia (late), reloj del AFK (gira)
+TIMER_FIRST = 0xE300
+WITHER_ART = ["HHH.HHH.HHH",
+              "HHH.HHH.HHH",
+              "HHH.HHH.HHH",
+              ".BBBBBBBBB.",
+              "....BBB....",
+              ".....B.....",
+              "....B......"]
+TNT_ART = ["RRRRRRRRR", "RDRRDRRDR", "RRRRRRRRR", "WWWWWWWWW", "WKWWKWWKW", "WWWWWWWWW", "RRRRRRRRR",
+           "RDRRDRRDR", "RRRRRRRRR"]
+TIMER_COLORS = {"H": (110, 80, 225), "B": (80, 55, 170), "e": (240, 240, 255), "R": (220, 40, 40),
+                "D": (150, 20, 20), "W": (235, 235, 235), "K": (30, 30, 30)}
+
+
+def draw_art(img, art, dy=0, flash=0.0):
+    px = img.load()
+    for y, row in enumerate(art):
+        for x, c in enumerate(row):
+            if c != ".":
+                r, g, b = TIMER_COLORS[c]
+                px[x, y + dy] = (int(r + (255 - r) * flash), int(g + (255 - g) * flash), int(b + (255 - b) * flash), 255)
+
+
+def timer_icons():
+    icons = []
+    for dy in (0, 1, 2, 1):  # el mini wither sube y baja
+        img = Image.new("RGBA", (11, 9), (0, 0, 0, 0))
+        draw_art(img, WITHER_ART, dy)
+        icons.append(img)
+    for flash in (0, 0, 0.7, 0):  # la TNT encendida parpadea en blanco
+        img = Image.new("RGBA", (9, 9), (0, 0, 0, 0))
+        draw_art(img, TNT_ART, 0, flash)
+        icons.append(img)
+    for r in (2.6, 3.4, 4.2, 3.4):  # el orbe de experiencia late
+        img = Image.new("RGBA", (9, 9), (0, 0, 0, 0))
+        px = img.load()
+        for x in range(9):
+            for y in range(9):
+                d = math.hypot(x - 4, y - 4)
+                if d <= r * 0.45:
+                    px[x, y] = (235, 255, 160, 255)
+                elif d <= r - 0.6:
+                    px[x, y] = (150, 255, 60, 255)
+                elif d <= r + 0.3:
+                    px[x, y] = (60, 130, 20, 255)
+        icons.append(img)
+    for hx, hy in ((0, -1), (1, 0), (0, 1), (-1, 0)):  # la aguja del reloj gira
+        img = Image.new("RGBA", (9, 9), (0, 0, 0, 0))
+        px = img.load()
+        for x in range(9):
+            for y in range(9):
+                d = math.hypot(x - 4, y - 4)
+                if d <= 3.2:
+                    px[x, y] = (60, 60, 60, 255)
+                elif d <= 4.4:
+                    px[x, y] = (170, 170, 170, 255)
+        for i in range(4):
+            px[4 + hx * i, 4 + hy * i] = (255, 255, 255, 255)
+        icons.append(img)
+    for img in icons:  # Minecraft recorta columnas transparentes a la derecha: fija el ancho
+        if img.getpixel((img.width - 1, 0))[3] == 0:
+            img.putpixel((img.width - 1, 0), (0, 0, 0, 1))
+    return icons
+
+
+def add_timers(files):
+    providers = []
+    for i, img in enumerate(timer_icons()):
+        buf = BytesIO()
+        img.save(buf, "PNG")
+        files[f"assets/{NAMESPACE}/textures/font/timer_{i:02d}.png"] = buf.getvalue()
+        # 9 de alto con ascent 8: un pixel mas arriba que las mayusculas, cabe en la linea de 9 de la barra lateral
+        providers.append({"type": "bitmap", "file": f"{NAMESPACE}:font/timer_{i:02d}.png",
+                          "ascent": 8, "height": 9, "chars": [chr(TIMER_FIRST + i)]})
+    files[f"assets/{NAMESPACE}/font/timers.json"] = json.dumps({"providers": providers}, indent=2).encode()
+
+
 def build_pack(frames, out_zip):
     providers = []
     files = {}
@@ -326,6 +405,10 @@ def build_pack(frames, out_zip):
         "humanoid_leggings": [{"texture": f"{NAMESPACE}:infernal_netherite", "dyeable": dyeable}]}})
 
     add_slot(files, tex)
+    add_timers(files)
+    # Espacios de 1 a 4 unidades: mueven la cabeza del titulo de muerte cuando recibe el golpe (DeathTitle.java)
+    put(f"assets/{NAMESPACE}/font/shift.json",
+        {"providers": [{"type": "space", "advances": {chr(0xE200 + i): i + 1 for i in range(4)}}]})
 
     for i, img in enumerate(frames):
         name = f"heart_{i:02d}.png"
@@ -352,10 +435,10 @@ def build_preview(frames, durations, out_gif):
     bg = (30, 30, 34, 255)
     imgs = []
     for f in frames:
-        canvas = Image.new("RGBA", (SIZE, SIZE), bg)
+        canvas = Image.new("RGBA", (W, H), bg)
         canvas.alpha_composite(f)
-        imgs.append(canvas.resize((SIZE * 6, SIZE * 6), Image.NEAREST).convert("P"))
-    imgs.append(Image.new("RGBA", (SIZE * 6, SIZE * 6), bg).convert("P"))
+        imgs.append(canvas.resize((W * 6, H * 6), Image.NEAREST).convert("P"))
+    imgs.append(Image.new("RGBA", (W * 6, H * 6), bg).convert("P"))
     imgs[0].save(out_gif, save_all=True, append_images=imgs[1:], duration=durations + [800], loop=0)
 
 

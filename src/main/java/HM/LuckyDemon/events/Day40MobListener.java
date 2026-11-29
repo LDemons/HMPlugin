@@ -106,6 +106,10 @@ public class Day40MobListener implements Listener {
                 && byEntity.getDamager() instanceof org.bukkit.entity.SulfurCube;
         if (magmaBlock || sulfurCube) {
             e.setDamage(e.getDamage() * (GameManager.getInstance().getDay() >= 50 ? 8 : 4));
+            // DÍA 70: pisar magma o tocar un Sulfur Cube (lleva magma) da Wither IV
+            if (GameManager.getInstance().getDay() >= 70 && e.getEntity() instanceof LivingEntity living) {
+                living.addPotionEffect(new PotionEffect(PotionEffectType.WITHER, 20 * 5, 3));
+            }
         }
     }
 

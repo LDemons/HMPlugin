@@ -51,6 +51,11 @@ public class Day40CraftListener implements Listener {
                 && GameManager.getInstance().getDay() < 60) {
             e.getInventory().setResult(null);
         }
+        // DÍA 70: Antibombas
+        if (e.getRecipe() instanceof org.bukkit.Keyed keyed && keyed.getKey().getKey().equals("antibomb")
+                && GameManager.getInstance().getDay() < 70) {
+            e.getInventory().setResult(null);
+        }
         // DÍA 20: Notch con calavera de esqueleto
         if (e.getRecipe() instanceof org.bukkit.Keyed keyed && keyed.getKey().getKey().equals("skull_to_notch")
                 && GameManager.getInstance().getDay() < 20) {

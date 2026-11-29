@@ -6,7 +6,6 @@ import HM.LuckyDemon.utils.MessageUtils;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
-import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
@@ -31,10 +30,13 @@ public class StormTask extends BukkitRunnable {
             // >>> CAMBIO: Obtenemos también el DÍA actual <<<
             int currentDay = GameManager.getInstance().getDay();
 
-            // DÍA 25+: Durante Death Train, todos los mobs tienen Fuerza I, Velocidad I y
-            // Resistencia I
-            if (HMPlugin.getInstance().getDifficultyManager().isDay25OrLater()) {
-                applyDeathTrainEffects(world);
+            // DÍA 25+: durante el Death Train todos los mobs de todos los mundos tienen Fuerza, Velocidad y
+            // Resistencia (I; II desde el 50). La lluvia normal no cuenta
+            if (currentDay >= 25 && HMPlugin.getInstance().getBeginningManager().isDeathTrain()) {
+                int amplifier = currentDay >= 50 ? 1 : 0;
+                for (World w : Bukkit.getWorlds()) {
+                    applyDeathTrainEffects(w, amplifier);
+                }
             }
 
             // >>> CAMBIO: Fusionamos el mensaje (Día + Tormenta) <<<
@@ -51,44 +53,20 @@ public class StormTask extends BukkitRunnable {
         }
     }
 
-    /**
-     * DÍA 25+: Durante Death Train, aplicar Fuerza I, Velocidad I y Resistencia I a
-     * todos los mobs
-     */
-    private void applyDeathTrainEffects(World world) {
-        // Aplicar efectos a todos los mobs hostiles durante la tormenta
-        for (LivingEntity entity : world.getLivingEntities()) {
-            if (entity instanceof Mob && !(entity instanceof Player)) {
-                Mob mob = (Mob) entity;
-
-                // Solo aplicar a mobs hostiles
-                if (isHostileMob(mob)) {
-                    // Aplicar efectos solo si no los tiene o están por expirar (< 40 ticks)
-                    applyEffectIfNeeded(mob, PotionEffectType.STRENGTH, 0);
-                    applyEffectIfNeeded(mob, PotionEffectType.SPEED, 0);
-                    applyEffectIfNeeded(mob, PotionEffectType.RESISTANCE, 0);
-                }
-            }
+    private void applyDeathTrainEffects(World world, int amplifier) {
+        for (Mob mob : world.getEntitiesByClass(Mob.class)) {
+            applyEffectIfNeeded(mob, PotionEffectType.STRENGTH, amplifier);
+            applyEffectIfNeeded(mob, PotionEffectType.SPEED, amplifier);
+            applyEffectIfNeeded(mob, PotionEffectType.RESISTANCE, amplifier);
         }
     }
 
-    /**
-     * Aplica un efecto de poción solo si el mob no lo tiene o está por expirar
-     */
+    /** Renueva el efecto si falta, es de menor nivel o le quedan < 2 s (no toca los infinitos mas fuertes del mob) */
     private void applyEffectIfNeeded(Mob mob, PotionEffectType type, int amplifier) {
-        PotionEffect currentEffect = mob.getPotionEffect(type);
-
-        // Si no tiene el efecto o le quedan menos de 40 ticks (2 segundos), renovarlo
-        if (currentEffect == null || currentEffect.getDuration() < 40) {
+        PotionEffect current = mob.getPotionEffect(type);
+        if (current == null || current.getAmplifier() < amplifier
+                || (!current.isInfinite() && current.getDuration() < 40)) {
             mob.addPotionEffect(new PotionEffect(type, 100, amplifier, false, false));
         }
-    }
-
-    private boolean isHostileMob(Mob mob) {
-        // Lista de mobs hostiles comunes
-        return mob instanceof org.bukkit.entity.Monster ||
-                mob instanceof org.bukkit.entity.Slime ||
-                mob instanceof org.bukkit.entity.Ghast ||
-                mob instanceof org.bukkit.entity.Phantom;
     }
 }

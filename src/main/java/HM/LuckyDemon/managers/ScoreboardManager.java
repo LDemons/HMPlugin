@@ -72,7 +72,9 @@ public class ScoreboardManager {
      * Aplicar el scoreboard a un jugador específico
      */
     public void applyScoreboard(Player player) {
-        if (scoreboard != null) {
+        if (HM.LuckyDemon.utils.TimerBoard.isOn(player)) {
+            player.setScoreboard(HM.LuckyDemon.utils.TimerBoard.board(player)); // /hm timers on: el suyo propio
+        } else if (scoreboard != null) {
             player.setScoreboard(scoreboard);
         }
         updateTabName(player);

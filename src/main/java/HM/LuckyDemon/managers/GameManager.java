@@ -164,6 +164,8 @@ public class GameManager {
 
         // DÍA 40: crear The Beginning y sus portales (no hace nada si ya existe)
         HMPlugin.getInstance().getBeginningManager().setup();
+        // DÍA 70: crear The Labyrinth y su arco en el techo del Nether
+        HMPlugin.getInstance().getLabyrinthManager().setup();
 
         // DÍA 40+: -4 corazones (se quitan si se vuelve a un dia anterior)
         for (Player p : Bukkit.getOnlinePlayers()) {

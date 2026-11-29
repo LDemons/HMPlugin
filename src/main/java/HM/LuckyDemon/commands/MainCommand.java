@@ -44,6 +44,8 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                     "<yellow>/hm mensaje <1|2> <texto> <white>- Establece mensaje de muerte por vida");
             MessageUtils.send(player, "<yellow>/hm lives <white>- Muestra tus vidas restantes");
             MessageUtils.send(player,
+                    "<yellow>/hm timers [on|off] <white>- Cuánto falta para el Wither, la TNT, la experiencia y el AFK");
+            MessageUtils.send(player,
                     "<yellow>/hm resetlives <jugador> <white>- Restablece vidas de un jugador <gray>(Solo OP)");
             MessageUtils.send(player,
                     "<yellow>/hm addlife <jugador> <white>- Añade una vida a un jugador <gray>(Solo OP)");
@@ -55,6 +57,10 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                     "<yellow>/hm resethealth <white>- Resetea tu vida a 10 corazones <gray>(Solo OP)");
             MessageUtils.send(player,
                     "<yellow>/hm beginning [tp] <white>- Dónde está el portal a The Beginning <gray>(Solo OP)");
+            MessageUtils.send(player,
+                    "<yellow>/hm labyrinth [tp|entrar] <white>- Dónde está el portal a The Labyrinth <gray>(Solo OP)");
+            MessageUtils.send(player,
+                    "<yellow>/hm slimes <white>- Empieza una lluvia de slimes <gray>(Dia 70+, Solo OP)");
             MessageUtils.send(player,
                     "<yellow>/hm evento <white>- Lanza un evento de dificultad al azar <gray>(Solo OP)");
             return true;
@@ -95,6 +101,25 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
+        if (args[0].equalsIgnoreCase("labyrinth")) {
+            if (!player.isOp()) {
+                MessageUtils.send(player, "<red>No tienes permisos.");
+                return true;
+            }
+            HM.LuckyDemon.labyrinth.LabyrinthManager lm = HM.LuckyDemon.HMPlugin.getInstance().getLabyrinthManager();
+            org.bukkit.Location portal = lm.getNetherPortal();
+            if (portal == null) {
+                MessageUtils.send(player, "<red>The Labyrinth todavía no existe (aparece el día "
+                        + HM.LuckyDemon.labyrinth.LabyrinthManager.DAY + ").");
+                return true;
+            }
+            if (args.length > 1 && args[1].equalsIgnoreCase("tp")) player.teleport(portal);
+            if (args.length > 1 && args[1].equalsIgnoreCase("entrar")) player.teleport(lm.arrival());
+            MessageUtils.send(player, "<dark_green>Portal a The Labyrinth (techo del Nether): <white>" + portal.getBlockX()
+                    + " " + portal.getBlockY() + " " + portal.getBlockZ());
+            return true;
+        }
+
         if (args[0].equalsIgnoreCase("infernal")) {
             if (!player.isOp()) {
                 MessageUtils.send(player, "<red>No tienes permisos.");
@@ -111,6 +136,37 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             player.getInventory().addItem(HMItems.craftInfernalHelmet(), HMItems.craftInfernalChestplate(),
                     HMItems.craftInfernalLeggings(), HMItems.craftInfernalBoots());
             MessageUtils.send(player, "<green>Herramientas de netherite y armadura de Netherite Infernal entregadas.");
+            return true;
+        }
+
+        if (args[0].equalsIgnoreCase("timers")) {
+            if (args.length >= 2 && (args[1].equalsIgnoreCase("on") || args[1].equalsIgnoreCase("off"))) {
+                boolean on = args[1].equalsIgnoreCase("on");
+                HM.LuckyDemon.utils.TimerBoard.set(player, on);
+                MessageUtils.send(player, on ? "<green>Contador de temporizadores activado."
+                        : "<gray>Contador de temporizadores desactivado.");
+                return true;
+            }
+            List<HM.LuckyDemon.utils.TimerBoard.Line> lines = HM.LuckyDemon.utils.TimerBoard.lines(player);
+            if (lines.isEmpty()) {
+                MessageUtils.send(player, "<gray>Todavía no tienes temporizadores (empiezan el día 60).");
+                return true;
+            }
+            MessageUtils.send(player, "<dark_red><bold>Temporizadores");
+            for (HM.LuckyDemon.utils.TimerBoard.Line line : lines) {
+                player.sendMessage(net.kyori.adventure.text.Component.text(line.name() + ": ", line.color())
+                        .append(net.kyori.adventure.text.Component.text(line.value(),
+                                net.kyori.adventure.text.format.NamedTextColor.WHITE)));
+            }
+            return true;
+        }
+
+        if (args[0].equalsIgnoreCase("slimes")) {
+            if (!player.isOp()) {
+                MessageUtils.send(player, "<red>No tienes permisos.");
+                return true;
+            }
+            HM.LuckyDemon.events.Day70Listener.startSlimeRain(); // solo llueven desde el dia 70
             return true;
         }
 
@@ -132,7 +188,9 @@ public class MainCommand implements CommandExecutor, TabCompleter {
 
             player.getInventory().addItem(HMItems.createLifeOrb());
             player.getInventory().addItem(HMItems.createEndRelic());
+            player.getInventory().addItem(HMItems.createBeginningRelic());
             player.getInventory().addItem(HMItems.createInfernalNetherite().asQuantity(8));
+            player.getInventory().addItem(HMItems.createEnchantedTnt().asQuantity(8)); // para probar la Antibombas
 
             MessageUtils.send(player, "<green>¡Ítems entregados! Revisa tu inventario.");
             return true;
@@ -557,7 +615,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             // Sugerir subcomandos principales
             List<String> subcommands = Arrays.asList("day", "items", "awake", "mensaje", "lives", "resetlives",
                     "addlife", "reducestorm", "resetdifficulty", "resethealth", "netheriteArmor", "finalmsg",
-                    "beginning", "evento", "infernal", "manzanas");
+                    "beginning", "labyrinth", "evento", "infernal", "manzanas", "timers", "slimes");
             return subcommands.stream()
                     .filter(sub -> sub.toLowerCase().startsWith(args[0].toLowerCase()))
                     .collect(Collectors.toList());
@@ -565,6 +623,10 @@ public class MainCommand implements CommandExecutor, TabCompleter {
 
         if (args.length == 2) {
             String subcommand = args[0].toLowerCase();
+            if (subcommand.equals("timers")) {
+                return Arrays.asList("on", "off").stream().filter(s -> s.startsWith(args[1].toLowerCase()))
+                        .collect(Collectors.toList());
+            }
 
             // Comandos que requieren nombre de jugador
             if (subcommand.equals("resetlives") || subcommand.equals("addlife")) {
@@ -582,6 +644,10 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             }
 
             // Comando day - sugerir algunos días comunes
+            if (subcommand.equals("labyrinth") && sender.isOp()) {
+                return java.util.stream.Stream.of("tp", "entrar").filter(o -> o.startsWith(args[1].toLowerCase())).collect(Collectors.toList());
+            }
+
             if (subcommand.equals("beginning") && sender.isOp()) {
                 return "tp".startsWith(args[1].toLowerCase()) ? List.of("tp") : List.of();
             }

@@ -79,8 +79,8 @@ public final class EventSlot {
     private static final char BACK = '', GAP_EDGE = '', GAP = '';
     private static final Key FONT = Key.key("hmplugin", "slot");
 
-    private static final int[] STOPS = {40, 60, 85}; // tick en que para cada rodillo
-    private static final int SLOW = 15;              // ticks antes de parar en que gira a 1/3 de velocidad
+    private static final int[] STOPS = {70, 120, 180}; // tick en que para cada rodillo (el ultimo tarda mas: tension)
+    private static final int SLOW = 30;                // ticks antes de parar en que frena (1 simbolo cada 5 ticks en vez de cada 2)
     private static final int HOLD = 80;              // ticks que queda el resultado
 
     private static boolean spinning;
@@ -123,12 +123,13 @@ public final class EventSlot {
 
                 boolean moved = false;
                 for (int i = 0; i < 3; i++) {
-                    if (tick < STOPS[i] && (STOPS[i] - tick > SLOW || tick % 3 == 0)) {
+                    if (tick < STOPS[i] && tick % (STOPS[i] - tick > SLOW ? 2 : 5) == 0) {
                         pos[i] = (pos[i] + 1) % n;
                         moved = true;
                     } else if (tick == STOPS[i]) {
                         pos[i] = result;
                         sound(Sound.BLOCK_BELL_USE, 0.8f, 0.5f + i * 0.05f); // campana grave, cada vez un poco mas aguda
+                        sound(Sound.ENTITY_WARDEN_HEARTBEAT, 1.0f, 0.7f + i * 0.15f); // latido, mas rapido en cada rodillo
                     }
                 }
                 if (moved) sound(Sound.BLOCK_NOTE_BLOCK_HAT, 0.4f, 1.2f + r.nextFloat() * 0.4f);

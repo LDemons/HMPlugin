@@ -56,6 +56,7 @@ public class PlayerListener implements Listener {
     // Deltas se llenaban); desde el 40 vale también para los Ender Creepers del Nether. Se cuenta en todo el radio
     // donde nacen mobs (128): contando alrededor del spawn, cada zona de 32 bloques tenía sus 8
     private static final int MAX_MAGMA_CUBES = 8;
+    private static final int MAX_SULFUR_CUBES = 12;
     private static final double MAGMA_CUBE_RADIUS = 128;
     private final java.util.Random random = new java.util.Random();
 
@@ -110,6 +111,11 @@ public class PlayerListener implements Listener {
 
     @EventHandler
     public void onBedEnter(PlayerBedEnterEvent e) {
+        // DÍA 70: 5% de pesadilla (10 s en el Nether)
+        if (Day70Listener.nightmare(e.getPlayer())) {
+            e.setCancelled(true);
+            return;
+        }
         // Verificar si se puede saltar la noche según el día
         if (!HMPlugin.getInstance().getDifficultyManager().canSkipNight()) {
             e.setCancelled(true);
@@ -271,6 +277,13 @@ public class PlayerListener implements Listener {
             return;
         }
 
+        // DÍA 70: glow squid -> Warden (antes de los calamares: GlowSquid también es Squid)
+        if (currentDay >= 70 && e.getEntityType() == EntityType.GLOW_SQUID) {
+            e.setCancelled(true);
+            HMPlugin.getInstance().getDifficultyManager().spawnGlowWarden(e.getLocation());
+            return;
+        }
+
         // DÍA 30+: murciélago -> Blaze Infernal, calamar -> Guardián Acuático. El original no llega a existir, así que
         // su tope (ambiente / agua) nunca se llena y el juego sigue intentando: con 4 cerca ya no sale nada más
         if (currentDay >= 30 && (e.getEntity() instanceof Bat || e.getEntity() instanceof Squid)) {
@@ -311,7 +324,12 @@ public class PlayerListener implements Listener {
         // DÍA 40+: lo mismo con los endermans del Nether, que pasan a Ender Creepers (llenaban los Warped Forest)
         if (e.getSpawnReason() == CreatureSpawnEvent.SpawnReason.NATURAL) {
             Class<? extends LivingEntity> capped = null;
-            if (currentDay >= 10 && e.getEntity() instanceof MagmaCube) {
+            int max = MAX_MAGMA_CUBES;
+            if (e.getEntityType() == EntityType.SULFUR_CUBE) {
+                // Salian a montones en las cuevas y pueden laguear
+                capped = org.bukkit.entity.SulfurCube.class;
+                max = MAX_SULFUR_CUBES;
+            } else if (currentDay >= 10 && e.getEntity() instanceof MagmaCube) {
                 capped = MagmaCube.class;
             } else if (currentDay >= 40 && e.getEntityType() == EntityType.ENDERMAN
                     && e.getLocation().getWorld().getEnvironment() == org.bukkit.World.Environment.NETHER) {
@@ -327,7 +345,7 @@ public class PlayerListener implements Listener {
                         center = p.getLocation();
                     }
                 }
-                if (center.getNearbyEntitiesByType(capped, MAGMA_CUBE_RADIUS).size() >= MAX_MAGMA_CUBES) {
+                if (center.getNearbyEntitiesByType(capped, MAGMA_CUBE_RADIUS).size() >= max) {
                     e.setCancelled(true);
                     return;
                 }
@@ -812,6 +830,8 @@ public class PlayerListener implements Listener {
         // Crear monumento de muerte solo cuando el jugador pierde todas sus vidas
         if (remainingLives == 0) {
             createDeathMonument(player, deathLocation);
+            // DÍA 70: deja un Maniquí con su skin y sus cosas que ataca a los vivos
+            MannequinListener.spawn(player, deathLocation, e);
         }
 
         // Determinar qué vida se perdió (3 - remaining = vida perdida)
@@ -897,17 +917,8 @@ public class PlayerListener implements Listener {
                 livesManager.getMaxLives(),
                 customMessage != null ? customMessage : "");
 
-        // Mostrar título en la pantalla de TODOS los jugadores
-        net.kyori.adventure.title.Title deathTitle = net.kyori.adventure.title.Title.title(
-                MessageUtils.format("<red><bold>¡Permadeath!"),
-                MessageUtils.format("<gray>" + victim + " ha muerto"),
-                net.kyori.adventure.title.Title.Times.times(
-                        java.time.Duration.ofMillis(500),
-                        java.time.Duration.ofMillis(3000),
-                        java.time.Duration.ofMillis(1000)));
-        for (Player onlinePlayer : Bukkit.getOnlinePlayers()) {
-            onlinePlayer.showTitle(deathTitle);
-        }
+        // Titulo en la pantalla de TODOS: cabeza del jugador recibiendo un golpe
+        HM.LuckyDemon.utils.DeathTitle.play(player, remainingLives <= 0);
 
         player.getWorld().strikeLightningEffect(player.getLocation());
         player.getWorld().playSound(player.getLocation(), Sound.ENTITY_WITHER_SPAWN, 1.0f, 1.0f);
@@ -915,8 +926,7 @@ public class PlayerListener implements Listener {
         World world = Bukkit.getWorlds().get(0);
 
         // Usar el nuevo sistema de horas que resetea cada 25 días
-        int stormHours = HMPlugin.getInstance().getDifficultyManager().getStormHoursForCurrentDay();
-        int addedSeconds = stormHours * 3600;
+        int addedSeconds = HMPlugin.getInstance().getDifficultyManager().getStormSecondsForCurrentDay();
         int addedTicks = addedSeconds * 20;
 
         if (world.hasStorm()) {

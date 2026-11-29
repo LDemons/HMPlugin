@@ -58,6 +58,33 @@ public class HMItems {
                 .build();
     }
 
+    /** TNT Encantada: la que llevan los Allays Explosivos (desde el día 70 la sueltan). Sirve para la Antibombas. */
+    public static ItemStack createEnchantedTnt() {
+        ItemStack tnt = new ItemBuilder(Material.TNT)
+                .name("<red>TNT Encantada")
+                .pdc("permadeath_item", "enchanted_tnt")
+                .build();
+        tnt.editMeta(meta -> meta.setEnchantmentGlintOverride(true));
+        return tnt;
+    }
+
+    /**
+     * Antibombas (día 70): llevándola encima no explota la TNT de cada 30 min. Estrella de fuegos artificiales con
+     * el modelo de la TNT: no se puede poner como bloque.
+     */
+    public static ItemStack createAntibomb() {
+        ItemStack item = new ItemBuilder(Material.FIREWORK_STAR)
+                .name("<red>Antibombas")
+                .lore("<gray>Llévala encima y la TNT de cada", "<gray>30 minutos no explotará.")
+                .pdc("permadeath_item", "antibomb")
+                .build();
+        item.editMeta(meta -> {
+            meta.setEnchantmentGlintOverride(true);
+            meta.setItemModel(org.bukkit.NamespacedKey.minecraft("tnt"));
+        });
+        return item;
+    }
+
     /**
      * Bloque de Netherite Infernal (lo suelta el bloque de The Beginning al picarlo). Es papel con el modelo del
      * bloque: no se puede poner y BeginningManager no deja usarlo en otras recetas.
@@ -79,9 +106,19 @@ public class HMItems {
         org.bukkit.NamespacedKey tierKey = new org.bukkit.NamespacedKey(HM.LuckyDemon.HMPlugin.getInstance(), "tier");
         for (int i = 0; i < inv.getSize(); i++) {
             ItemStack item = inv.getItem(i);
-            if (item == null || !item.hasItemMeta() || item.getItemMeta().hasItemModel()) continue;
+            if (item == null || !item.hasItemMeta()) continue;
             var pdc = item.getItemMeta().getPersistentDataContainer();
             String id = pdc.get(idKey, org.bukkit.persistence.PersistentDataType.STRING);
+            // La TNT Encantada usa la textura normal de la TNT: no tiene modelo propio en el pack. Antes se le ponía
+            // hmplugin:enchanted_tnt y se veía sin textura; a esas se les quita
+            if ("enchanted_tnt".equals(id)) {
+                if (item.getItemMeta().hasItemModel()) {
+                    item.editMeta(meta -> meta.setItemModel(null));
+                    inv.setItem(i, item);
+                }
+                continue;
+            }
+            if (item.getItemMeta().hasItemModel()) continue;
             if (id != null) {
                 inv.setItem(i, new ItemBuilder(item).model(id).build());
             } else if ("infernal".equals(pdc.get(tierKey, org.bukkit.persistence.PersistentDataType.STRING))
