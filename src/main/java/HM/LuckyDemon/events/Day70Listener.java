@@ -104,13 +104,11 @@ public class Day70Listener implements Listener {
             }
 
             Block eyes = p.getEyeLocation().getBlock();
-            // El sol quema: de día, a cielo abierto y sin tormenta, como a los zombies. El casco protege y se gasta
+            // El sol quema: de día, a cielo abierto y sin tormenta, como a los zombies. El casco protege (sin gastarse)
             if (overworld && w.isDayTime() && !w.hasStorm() && eyes.getLightFromSky() == 15 && !p.isInWater()) {
                 ItemStack helmet = p.getInventory().getHelmet();
                 if (helmet == null || helmet.isEmpty()) {
                     p.setFireTicks(Math.max(p.getFireTicks(), 160));
-                } else {
-                    p.damageItemStack(org.bukkit.inventory.EquipmentSlot.HEAD, 1);
                 }
             }
 

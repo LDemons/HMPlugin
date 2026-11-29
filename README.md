@@ -229,7 +229,7 @@ Desde aqui los mobs especiales llevan nombre propio (sale en las muertes).
 - Los cofres tienen 30% de explotar al abrirlos; al abrir cualquier ventana (cofre, horno, mesa...) 20% de que te caiga un rayo.
 - Los dias impares tu barra de inventario se invierte (1 <-> 9).
 - El fuego no se apaga salvo metiendote al agua o tirandote una botella de agua.
-- El sol te quema como a los zombies (el casco te protege, pero se gasta).
+- El sol te quema como a los zombies (el casco te protege y no se gasta).
 - Las Ender Pearls hacen el triple de dano al caer.
 - Picar da hambre, y los bloques tienen 20% de explotar al romperlos (con Silk Touch no).
 - Solo se pueden comer manzanas doradas: lo demas da Veneno y Dano Instantaneo.
