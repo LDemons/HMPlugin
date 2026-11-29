@@ -128,6 +128,18 @@ public class Day70Listener implements Listener {
                 }
             }
 
+            // Techo del Nether (sobre la bedrock): salen ghasts, 1 de cada 10 s por jugador, como mucho 4 a 64 bloques
+            if (w.getEnvironment() == World.Environment.NETHER && p.getLocation().getY() >= 128
+                    && random().nextInt(10) == 0
+                    && p.getLocation().getNearbyEntitiesByType(org.bukkit.entity.Ghast.class, 64).size() < 4) {
+                double angle = random().nextDouble(Math.PI * 2), dist = random().nextDouble(20, 40);
+                Location at = p.getLocation().add(Math.cos(angle) * dist, random().nextInt(6, 16), Math.sin(angle) * dist);
+                if (at.getBlock().isEmpty() && at.clone().add(0, 4, 0).getBlock().isEmpty()) {
+                    HMPlugin.getInstance().getDifficultyManager()
+                            .applyMobEffects((org.bukkit.entity.LivingEntity) w.spawnEntity(at, EntityType.GHAST));
+                }
+            }
+
             // Desde la capa 20 hacia abajo: Slow Falling
             if (overworld && p.getLocation().getY() < 20) {
                 p.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 60, 0, true, false));
@@ -414,9 +426,9 @@ public class Day70Listener implements Listener {
 
     // ========== PESADILLA ==========
 
-    /** Al intentar dormir, 5% de pesadilla: 10 s en el Nether y vuelve donde estaba. Devuelve true si pasó. */
+    /** Al intentar dormir, 1% de pesadilla: 10 s en el Nether y vuelve donde estaba. Devuelve true si pasó. */
     public static boolean nightmare(Player p) {
-        if (day() < 70 || random().nextInt(100) >= 5) return false;
+        if (day() < 70 || random().nextInt(100) >= 1) return false;
         World nether = Bukkit.getWorlds().stream().filter(w -> w.getEnvironment() == World.Environment.NETHER)
                 .findFirst().orElse(null);
         if (nether == null) return false;

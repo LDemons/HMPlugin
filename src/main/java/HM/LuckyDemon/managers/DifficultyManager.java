@@ -763,6 +763,49 @@ public class DifficultyManager {
         }
     }
 
+    private static final int DEATH_MODULE_PERCENT = 5;
+
+    /**
+     * DÍA 40: Módulo de la Muerte (5% de los endermans del Overworld), como el original: araña de cueva con un shulker
+     * rojo encima y sobre él una vagoneta con spawner que tira 4 pociones de Daño Instantáneo IV cada 3-7,5 s en 5
+     * bloques si hay un jugador a 32. La vagoneta no se rompe nunca (Day40MobListener).
+     */
+    public void spawnDeathModule(org.bukkit.Location loc) {
+        org.bukkit.World world = loc.getWorld();
+        org.bukkit.NamespacedKey key = new org.bukkit.NamespacedKey(plugin, "death_module");
+        SplashPotion potion = world.createEntity(loc, SplashPotion.class);
+        org.bukkit.inventory.ItemStack item = new org.bukkit.inventory.ItemStack(org.bukkit.Material.SPLASH_POTION);
+        item.editMeta(org.bukkit.inventory.meta.PotionMeta.class,
+                meta -> meta.addCustomEffect(new PotionEffect(PotionEffectType.INSTANT_DAMAGE, 1, 3), true));
+        potion.setItem(item);
+
+        org.bukkit.entity.minecart.SpawnerMinecart cart = world.spawn(loc,
+                org.bukkit.entity.minecart.SpawnerMinecart.class, c -> {
+                    c.setSpawnedEntity(potion.createSnapshot());
+                    c.setMinSpawnDelay(60);
+                    c.setMaxSpawnDelay(150);
+                    c.setDelay(0);
+                    c.setSpawnCount(4);
+                    c.setSpawnRange(5);
+                    c.setRequiredPlayerRange(32);
+                    c.getPersistentDataContainer().set(key, org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
+                });
+        java.util.function.Consumer<LivingEntity> mark = e -> {
+            e.getPersistentDataContainer().set(key, org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
+            e.getPersistentDataContainer().set(new org.bukkit.NamespacedKey(plugin, "transformed_mob"),
+                    org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
+            setSpecialName(e, "Módulo de la Muerte", net.kyori.adventure.text.format.NamedTextColor.DARK_RED);
+        };
+        Shulker shulker = world.spawn(loc, Shulker.class, s -> {
+            mark.accept(s);
+            s.setColor(org.bukkit.DyeColor.RED);
+        });
+        // La araña despawnea normal; el shulker y la vagoneta quedan (la vagoneta es inmortal, como el original)
+        CaveSpider spider = world.spawn(loc, CaveSpider.class, mark::accept);
+        shulker.addPassenger(cart);
+        spider.addPassenger(shulker);
+    }
+
     /** DÍA 40: cambia el mob por otro. Devuelve true si lo reemplazó. Corre antes de los efectos del 30. */
     private boolean replaceDay40Mob(LivingEntity entity) {
         if (entity.getPersistentDataContainer().has(new org.bukkit.NamespacedKey(plugin, "transformed_mob"),
@@ -908,7 +951,13 @@ public class DifficultyManager {
                 }
             }
             case ENDERMAN -> {
-                if (entity.getWorld().getEnvironment() != org.bukkit.World.Environment.NETHER) {
+                org.bukkit.World.Environment env = entity.getWorld().getEnvironment();
+                if (env == org.bukkit.World.Environment.NORMAL && random.nextInt(100) < DEATH_MODULE_PERCENT) {
+                    spawnDeathModule(entity.getLocation());
+                    entity.remove();
+                    return true;
+                }
+                if (env != org.bukkit.World.Environment.NETHER) {
                     return false;
                 }
                 applyEnderCreeperEffects((Creeper) replaceMob(entity, EntityType.CREEPER));

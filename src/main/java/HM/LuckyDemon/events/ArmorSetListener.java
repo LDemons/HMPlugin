@@ -150,6 +150,16 @@ public class ArmorSetListener implements Listener {
         } else if (!infernalNetherite && ours) {
             player.removePotionEffect(org.bukkit.potion.PotionEffectType.RESISTANCE);
         }
+
+        // DÍA 70: cualquiera de los dos sets infernales da Fuerza I
+        boolean strong = bonus > 0 && HM.LuckyDemon.managers.GameManager.getInstance().getDay() >= 70;
+        org.bukkit.potion.PotionEffect strength = player.getPotionEffect(org.bukkit.potion.PotionEffectType.STRENGTH);
+        if (strong && strength == null) {
+            player.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.STRENGTH,
+                    org.bukkit.potion.PotionEffect.INFINITE_DURATION, 0, true, false));
+        } else if (!strong && strength != null && strength.isInfinite() && strength.getAmplifier() == 0) {
+            player.removePotionEffect(org.bukkit.potion.PotionEffectType.STRENGTH);
+        }
     }
 
     private boolean hasFullSet(Player player, java.util.function.Predicate<ItemStack> piece) {

@@ -93,6 +93,8 @@ Desde aqui los mobs especiales llevan nombre propio (sale en las muertes).
 - Shulker shells al 2%; receta Shulker Box -> 2 Shulker Shells.
 - Mobs hostiles en las Mushroom Islands.
 - Cofres de cobre que explotan al abrirlos (tambien si los abre un Copper Golem).
+- Los pandas explotan al estornudar.
+- **Modulo de la Muerte**: el 5% de los endermans del Overworld sale como una arana de cueva con un shulker rojo encima y una vagoneta con spawner que tira 4 pociones de Dano Instantaneo IV cada pocos segundos si hay alguien a 32 bloques. La vagoneta es inmortal: aunque mates a la arana y al shulker, sigue ahi tirando pociones.
 - Bad Omen al matar raiders: 1 de cada 5 y 10 min.
 
 **Mobs**
@@ -222,7 +224,7 @@ Desde aqui los mobs especiales llevan nombre propio (sale en las muertes).
 - Ancient Cities: manzanas doradas de a 64 y 64 bloques de oro.
 - La lluvia ya no da ceguera: ahora da Bad Omen V (10 min).
 - Si te quedas AFK 5 minutos te ahogas hasta que te muevas.
-- Al intentar dormir, 5% de **pesadilla**: 10 segundos en el Nether.
+- Al intentar dormir, 1% de **pesadilla**: 10 segundos en el Nether.
 - Desde la capa 20 hacia abajo se tiene Slow Falling.
 - Los cofres tienen 30% de explotar al abrirlos; al abrir cualquier ventana (cofre, horno, mesa...) 20% de que te caiga un rayo.
 - Los dias impares tu barra de inventario se invierte (1 <-> 9).
@@ -237,6 +239,10 @@ Desde aqui los mobs especiales llevan nombre propio (sale en las muertes).
 - Muy de vez en cuando, el chunk donde estas se vuelve arena.
 - Los bloques de magma dan Wither IV al pisarlos (aunque vayas agachado o con Resistencia al Fuego), y tambien el golpe de un Sulfur Cube, que lleva magma dentro.
 - Los gatos y ocelotes son **Creaking Felinos**.
+- En el techo del Nether salen ghasts.
+- Se puede comer una tercera Hyper Golden Apple + (otros +2 corazones). Ahora se craftea con 1 stack de manzanas doradas al centro rodeado de 8 Plan B Potions de The Labyrinth; la receta de bloques de oro ya no sirve.
+- The Beginning tiene el doble de mobs y sus spawners van el doble de rapido.
+- Cualquiera de los dos sets infernales (Armadura Infernal o Netherite Infernal) da Fuerza I mientras lo lleves puesto.
 - Quien pierde su ultima vida deja un **Maniqui** con su skin, su armadura y lo que tenia en las manos, que ataca a los vivos y nunca desaparece. Tiene la vida de un jugador y al matarlo suelta todo su inventario.
 - **The Labyrinth**: en el techo del Nether hay un arco verde que lleva a un laberinto infinito. Muros de 70 de alto y 5 de ancho que no se rompen, con un techo invisible encima (no se puede subir ni volar por arriba). Se llega a un gran oasis de unos 200x200 bloques en el centro, con lago y arboles altos, y salidas a los 4 lados; al salir el pasto se va mezclando poco a poco con musgo y tierra hasta quedar en piedra. Hay barriles con loot (casi siempre de 1 stack y medio a 3 stacks y medio de manzanas doradas) y Plan B Potions arrojadizas (Resistencia V 5 s) en algunos callejones sin salida, en campamentos abandonados (fogata apagada, troncos, telaranas y cosas tiradas), y solo se vuelve a casa por los portales verdes que hay al azar, que tienen un rayo de faro verde hasta el cielo y pasto alrededor como el oasis. Salen Arañas Gigantes, Blazes, Breezes y Armadillos. No se cierra con el Death Train. Dentro siempre es de noche y tienes Speed III. Hay telaranas por las paredes, el techo y las esquinas, y puentes de hojas de muralla a muralla, como lianas viejas gigantes, con enredaderas y lianas con bayas colgando.
 
@@ -255,5 +261,5 @@ Salen en el menu de logros (tecla L), pestana **HM**.
 
 ## Comandos
 
-- `/hm` (alias `/permadeath`): `items`, `day`, `awake`, `mensaje`, `lives`, `resetlives`, `addlife`, `reducestorm`, `resetdifficulty`, `resethealth`, `netheriteArmor`, `finalmsg`, `beginning [tp]` (OP: donde esta el portal a The Beginning y si esta abierto; con `tp` te lleva), `labyrinth [tp|entrar]` (OP: donde esta el arco a The Labyrinth; `tp` te lleva al arco, `entrar` al oasis), `evento` (OP: gira la tragamonedas de eventos), `infernal` (OP: herramientas de netherite irrompibles y armadura de Netherite Infernal completa), `manzanas` (OP: una Super y una Hyper Golden Apple +), `slimes` (OP: empieza una lluvia de slimes, dia 70+), `timers` (cuanto falta para el Wither, la TNT, la experiencia y el AFK; `timers on` lo muestra a la derecha con iconos animados, `timers off` lo quita).
+- `/hm` (alias `/permadeath`): `items`, `day`, `awake`, `mensaje`, `lives`, `resetlives`, `addlife`, `reducestorm`, `resetdifficulty`, `resethealth`, `netheriteArmor`, `finalmsg`, `beginning [tp]` (OP: donde esta el portal a The Beginning y si esta abierto; con `tp` te lleva), `labyrinth [tp|entrar]` (OP: donde esta el arco a The Labyrinth; `tp` te lleva al arco, `entrar` al oasis), `evento` (OP: gira la tragamonedas de eventos), `infernal` (OP: herramientas de netherite irrompibles y armadura de Netherite Infernal completa), `manzanas` (OP: una Super y una Hyper Golden Apple +), `slimes` (OP: empieza una lluvia de slimes, dia 70+), `modulo` (OP: crea un Modulo de la Muerte), `timers` (cuanto falta para el Wither, la TNT, la experiencia y el AFK; `timers on` lo muestra a la derecha con iconos animados, `timers off` lo quita).
 - `/hmreload` (alias `/hmr`), permiso `hmplugin.reload`.

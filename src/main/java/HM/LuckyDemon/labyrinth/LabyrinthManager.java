@@ -280,13 +280,7 @@ public class LabyrinthManager implements Listener {
     private static final List<BeginningManager.Loot> LOOT = new ArrayList<>(BeginningManager.LOOT);
 
     static {
-        ItemStack potion = new ItemStack(Material.SPLASH_POTION);
-        potion.editMeta(PotionMeta.class, meta -> {
-            meta.addCustomEffect(new PotionEffect(PotionEffectType.RESISTANCE, 100, 4), true);
-            meta.setColor(Color.fromRGB(70, 230, 90));
-            meta.customName(MessageUtils.format("<!italic><green>Plan B Potion"));
-        });
-        LOOT.add(new BeginningManager.Loot(potion, 60, 1, 3));
+        LOOT.add(new BeginningManager.Loot(HM.LuckyDemon.items.HMItems.createPlanBPotion(), 60, 1, 3));
         // Manzanas doradas casi siempre y muchas: de 1 stack y medio a 3 y medio (Nacho)
         LOOT.replaceAll(l -> l.item().getType() == Material.GOLDEN_APPLE
                 ? new BeginningManager.Loot(new ItemStack(Material.GOLDEN_APPLE), 95, 96, 224) : l);

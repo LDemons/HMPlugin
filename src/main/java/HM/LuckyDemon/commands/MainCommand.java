@@ -61,6 +61,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                     "<yellow>/hm labyrinth [tp|entrar] <white>- Dónde está el portal a The Labyrinth <gray>(Solo OP)");
             MessageUtils.send(player,
                     "<yellow>/hm slimes <white>- Empieza una lluvia de slimes <gray>(Dia 70+, Solo OP)");
+            MessageUtils.send(player, "<yellow>/hm modulo <white>- Crea un Modulo de la Muerte <gray>(Solo OP)");
             MessageUtils.send(player,
                     "<yellow>/hm evento <white>- Lanza un evento de dificultad al azar <gray>(Solo OP)");
             return true;
@@ -158,6 +159,15 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                         .append(net.kyori.adventure.text.Component.text(line.value(),
                                 net.kyori.adventure.text.format.NamedTextColor.WHITE)));
             }
+            return true;
+        }
+
+        if (args[0].equalsIgnoreCase("modulo")) {
+            if (!player.isOp()) {
+                MessageUtils.send(player, "<red>No tienes permisos.");
+                return true;
+            }
+            HMPlugin.getInstance().getDifficultyManager().spawnDeathModule(player.getLocation());
             return true;
         }
 
@@ -615,7 +625,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             // Sugerir subcomandos principales
             List<String> subcommands = Arrays.asList("day", "items", "awake", "mensaje", "lives", "resetlives",
                     "addlife", "reducestorm", "resetdifficulty", "resethealth", "netheriteArmor", "finalmsg",
-                    "beginning", "labyrinth", "evento", "infernal", "manzanas", "timers", "slimes");
+                    "beginning", "labyrinth", "evento", "infernal", "manzanas", "timers", "slimes", "modulo");
             return subcommands.stream()
                     .filter(sub -> sub.toLowerCase().startsWith(args[0].toLowerCase()))
                     .collect(Collectors.toList());

@@ -69,6 +69,21 @@ public class HMItems {
     }
 
     /**
+     * Plan B Potion (barriles de The Labyrinth): arrojadiza de Resistencia V 5 s. Lleva marca para la receta de la
+     * Hyper Golden Apple + del día 70 (el nombre se puede copiar con un yunque).
+     */
+    public static ItemStack createPlanBPotion() {
+        ItemStack potion = new ItemBuilder(Material.SPLASH_POTION).pdc("permadeath_item", "plan_b").build();
+        potion.editMeta(org.bukkit.inventory.meta.PotionMeta.class, meta -> {
+            meta.addCustomEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.RESISTANCE,
+                    100, 4), true);
+            meta.setColor(Color.fromRGB(70, 230, 90));
+            meta.customName(HM.LuckyDemon.utils.MessageUtils.format("<!italic><green>Plan B Potion"));
+        });
+        return potion;
+    }
+
+    /**
      * Antibombas (día 70): llevándola encima no explota la TNT de cada 30 min. Estrella de fuegos artificiales con
      * el modelo de la TNT: no se puede poner como bloque.
      */
@@ -111,7 +126,7 @@ public class HMItems {
             String id = pdc.get(idKey, org.bukkit.persistence.PersistentDataType.STRING);
             // La TNT Encantada usa la textura normal de la TNT: no tiene modelo propio en el pack. Antes se le ponía
             // hmplugin:enchanted_tnt y se veía sin textura; a esas se les quita
-            if ("enchanted_tnt".equals(id)) {
+            if ("enchanted_tnt".equals(id) || "plan_b".equals(id)) { // la Plan B tampoco tiene modelo propio
                 if (item.getItemMeta().hasItemModel()) {
                     item.editMeta(meta -> meta.setItemModel(null));
                     inv.setItem(i, item);

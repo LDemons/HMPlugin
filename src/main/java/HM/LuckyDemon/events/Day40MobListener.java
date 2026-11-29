@@ -51,6 +51,13 @@ public class Day40MobListener implements Listener {
                     explodeCopperChest(chest, golem);
                 }
             }
+            // Pandas que estornudan explotan como un creeper (no hay evento de estornudo; se mira aquí)
+            for (org.bukkit.entity.Panda panda : world.getEntitiesByClass(org.bukkit.entity.Panda.class)) {
+                if (!panda.isSneezing()) continue;
+                org.bukkit.Location at = panda.getLocation();
+                panda.remove();
+                world.createExplosion(at, 3f, false, true);
+            }
         }
     }
 
@@ -89,6 +96,15 @@ public class Day40MobListener implements Listener {
         ItemStack item = new ItemStack(Material.SPLASH_POTION);
         item.editMeta(PotionMeta.class, meta -> meta.addCustomEffect(effect, true));
         potion.setItem(item);
+    }
+
+    /** Módulo de la Muerte: la vagoneta con spawner no se puede romper (como el original). */
+    @EventHandler(ignoreCancelled = true)
+    public void onModuleCartBreak(org.bukkit.event.vehicle.VehicleDestroyEvent e) {
+        if (e.getVehicle().getPersistentDataContainer().has(
+                new org.bukkit.NamespacedKey(HM.LuckyDemon.HMPlugin.getInstance(), "death_module"))) {
+            e.setCancelled(true);
+        }
     }
 
     /**

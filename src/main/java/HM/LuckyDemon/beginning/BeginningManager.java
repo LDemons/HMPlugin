@@ -479,13 +479,14 @@ public class BeginningManager implements Listener {
         if (e.getSpawnReason() == CreatureSpawnEvent.SpawnReason.CUSTOM) return;
 
         e.setCancelled(true);
-        if (entity.getType() == EntityType.ENDER_DRAGON || world.getLivingEntities().size() > MOB_LIMIT) return;
+        if (entity.getType() == EntityType.ENDER_DRAGON
+                || world.getLivingEntities().size() > MOB_LIMIT * mobMultiplier()) return;
         Location loc = e.getLocation();
         // Minecraft saca grupos de hasta 4 en el mismo tick: 1 por chunk cada CHUNK_SPAWN_COOLDOWN_MS
         long chunkKey = org.bukkit.Chunk.getChunkKey(loc.getBlockX() >> 4, loc.getBlockZ() >> 4);
         long now = System.currentTimeMillis();
         Long last = chunkSpawns.get(chunkKey);
-        if ((last != null && now - last < CHUNK_SPAWN_COOLDOWN_MS) || crowded(loc)) return;
+        if ((last != null && now - last < CHUNK_SPAWN_COOLDOWN_MS / mobMultiplier()) || crowded(loc)) return;
         if (chunkSpawns.size() > 2000) chunkSpawns.values().removeIf(t -> now - t >= CHUNK_SPAWN_COOLDOWN_MS);
         chunkSpawns.put(chunkKey, now);
         // Se vuelve a mirar al crearlo: los que estan en camino (tick siguiente) no se contaban
@@ -498,7 +499,8 @@ public class BeginningManager implements Listener {
     private final java.util.Map<Long, Long> chunkSpawns = new java.util.HashMap<>();
 
     private static boolean crowded(Location loc) {
-        return loc.getNearbyLivingEntities(LOCAL_MOB_RADIUS, ent -> !(ent instanceof Player)).size() >= LOCAL_MOB_LIMIT;
+        return loc.getNearbyLivingEntities(LOCAL_MOB_RADIUS, ent -> !(ent instanceof Player)).size()
+                >= LOCAL_MOB_LIMIT * mobMultiplier();
     }
 
     private static final long WITHER_COOLDOWN_MS = 5 * 60 * 1000;
@@ -581,16 +583,32 @@ public class BeginningManager implements Listener {
                     || s.getSpawnedType() == EntityType.ARMOR_STAND) {
                 continue;
             }
-            if (s.getSpawnedEntity() == null || (!s.getPotentialSpawns().isEmpty()
-                    && s.getPotentialSpawns().stream().allMatch(p -> p.getSpawnRule() != null))) {
-                continue;
+            boolean needsRule = s.getSpawnedEntity() != null && (s.getPotentialSpawns().isEmpty()
+                    || !s.getPotentialSpawns().stream().allMatch(p -> p.getSpawnRule() != null));
+            if (needsRule) {
+                org.bukkit.block.spawner.SpawnerEntry entry =
+                        new org.bukkit.block.spawner.SpawnerEntry(s.getSpawnedEntity(), 1, anyLight);
+                s.setPotentialSpawns(List.of(entry));
+                s.setSpawnedEntity(entry);
             }
-            org.bukkit.block.spawner.SpawnerEntry entry =
-                    new org.bukkit.block.spawner.SpawnerEntry(s.getSpawnedEntity(), 1, anyLight);
-            s.setPotentialSpawns(List.of(entry));
-            s.setSpawnedEntity(entry);
-            s.update(true, false);
+            // DIA 70: los spawners van el doble de rapido (vanilla 200-800 ticks entre tandas)
+            int min = fastSpawners() ? 100 : 200, max = fastSpawners() ? 400 : 800;
+            if (needsRule || s.getMinSpawnDelay() != min || s.getMaxSpawnDelay() != max) {
+                s.setMinSpawnDelay(0); // min <= max en todo momento
+                s.setMaxSpawnDelay(max);
+                s.setMinSpawnDelay(min);
+                s.update(true, false);
+            }
         }
+    }
+
+    /** DIA 70: el doble de mobs en The Beginning y spawners mas rapidos. */
+    private static boolean fastSpawners() {
+        return GameManager.getInstance().getDay() >= 70;
+    }
+
+    private static int mobMultiplier() {
+        return fastSpawners() ? 2 : 1;
     }
 
     private void spawnBeginningMob(Location loc) {

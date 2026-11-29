@@ -111,7 +111,7 @@ public class PlayerListener implements Listener {
 
     @EventHandler
     public void onBedEnter(PlayerBedEnterEvent e) {
-        // DÍA 70: 5% de pesadilla (10 s en el Nether)
+        // DÍA 70: 1% de pesadilla (10 s en el Nether)
         if (Day70Listener.nightmare(e.getPlayer())) {
             e.setCancelled(true);
             return;
@@ -1008,9 +1008,11 @@ public class PlayerListener implements Listener {
         String gapType = meta.getPersistentDataContainer().get(key, PersistentDataType.STRING);
 
         if ("hyper".equals(gapType)) {
-            // 1 vez en toda la partida; desde el día 60, una segunda (la marca guarda cuántas comió)
+            // 1 vez en toda la partida; desde el día 60, una segunda y desde el 70 una tercera (la marca guarda
+            // cuántas comió)
             int eaten = hyperEaten(p);
-            int max = GameManager.getInstance().getDay() >= 60 ? 2 : 1;
+            int day = GameManager.getInstance().getDay();
+            int max = day >= 70 ? 3 : day >= 60 ? 2 : 1;
             if (eaten >= max) {
                 e.setCancelled(true);
                 p.sendMessage(MessageUtils.format("<red>Ya comiste " + eaten
@@ -1036,6 +1038,7 @@ public class PlayerListener implements Listener {
     private static final UUID HYPER_APPLE_2_UUID = UUID.fromString("d40a0000-0000-0000-0000-000000000003");
     private static final UUID DAY60_HEALTH_UUID = UUID.fromString("d40a0000-0000-0000-0000-000000000004");
     private static final UUID LIFE_ORB_UUID = UUID.fromString("d40a0000-0000-0000-0000-000000000005");
+    private static final UUID HYPER_APPLE_3_UUID = UUID.fromString("d40a0000-0000-0000-0000-000000000006");
 
     private static int hyperEaten(Player p) {
         Byte n = p.getPersistentDataContainer().get(hyperEatenKey(), PersistentDataType.BYTE);
@@ -1065,6 +1068,7 @@ public class PlayerListener implements Listener {
         setHealthModifier(attribute, LIFE_ORB_UUID, "hmplugin.life_orb", -16.0, Day60Listener.lifeOrbPenalty(p));
         setHealthModifier(attribute, HYPER_APPLE_UUID, "hmplugin.hyper_apple", 4.0, hyperEaten(p) >= 1);
         setHealthModifier(attribute, HYPER_APPLE_2_UUID, "hmplugin.hyper_apple_2", 4.0, hyperEaten(p) >= 2);
+        setHealthModifier(attribute, HYPER_APPLE_3_UUID, "hmplugin.hyper_apple_3", 4.0, hyperEaten(p) >= 3);
         if (!p.isDead() && p.getHealth() > attribute.getValue()) {
             p.setHealth(attribute.getValue());
         }

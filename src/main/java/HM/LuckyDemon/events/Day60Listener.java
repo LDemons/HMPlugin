@@ -113,9 +113,11 @@ public class Day60Listener implements Listener {
         ItemStack[] matrix = e.getInventory().getMatrix();
         boolean ok = switch (recipe) {
             case "beginning_relic" -> day() >= 60 && matrix.length == 9 && HMItems.isItem(matrix[4], "end_relic")
-                    && enough(matrix);
-            case "life_orb" -> isLifeOrbEventRunning() && enough(matrix);
-            default -> enough(matrix); // hyper_gap desde el 50
+                    && enough(recipe, matrix);
+            case "life_orb" -> isLifeOrbEventRunning() && enough(recipe, matrix);
+            // DÍA 70: la Hyper solo con manzanas y Plan B Potions; la de bloques de oro deja de servir
+            case "hyper_gap_70" -> day() >= 70 && enough(recipe, matrix);
+            default -> day() < 70 && enough(recipe, matrix); // hyper_gap desde el 50
         };
         if (!ok) {
             e.getInventory().setResult(null);
@@ -130,19 +132,21 @@ public class Day60Listener implements Listener {
      */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onCraft(CraftItemEvent e) {
-        if (recipeKey(e.getRecipe()) == null || e.getInventory().getResult() == null) return;
+        String recipe = recipeKey(e.getRecipe());
+        if (recipe == null || e.getInventory().getResult() == null) return;
         e.setCancelled(true);
         org.bukkit.inventory.CraftingInventory inv = e.getInventory();
         ItemStack result = inv.getResult().clone();
         org.bukkit.entity.HumanEntity who = e.getWhoClicked();
         boolean toInventory = e.isShiftClick();
-        Bukkit.getScheduler().runTask(HMPlugin.getInstance(), () -> craftByHand(who, inv, result, toInventory));
+        Bukkit.getScheduler().runTask(HMPlugin.getInstance(),
+                () -> craftByHand(recipe, who, inv, result, toInventory));
     }
 
-    private void craftByHand(org.bukkit.entity.HumanEntity who, org.bukkit.inventory.CraftingInventory inv,
-            ItemStack result, boolean toInventory) {
+    private void craftByHand(String recipe, org.bukkit.entity.HumanEntity who,
+            org.bukkit.inventory.CraftingInventory inv, ItemStack result, boolean toInventory) {
         // En este tick pudo cerrar la mesa o sacar materiales: se vuelve a mirar
-        if (!result.isSimilar(inv.getResult()) || !enough(inv.getMatrix())) return;
+        if (!result.isSimilar(inv.getResult()) || !enough(recipe, inv.getMatrix())) return;
         if (!toInventory && who.getItemOnCursor().getType().isAir()) {
             who.setItemOnCursor(result);
         } else {
@@ -156,7 +160,7 @@ public class Day60Listener implements Listener {
         for (int i = 0; i < matrix.length; i++) {
             ItemStack item = matrix[i];
             if (item == null) continue;
-            int left = item.getAmount() - cost(item);
+            int left = item.getAmount() - cost(recipe, item);
             if (left > 0) {
                 item.setAmount(left);
             } else {
@@ -169,16 +173,20 @@ public class Day60Listener implements Listener {
     private static String recipeKey(org.bukkit.inventory.Recipe recipe) {
         if (recipe instanceof org.bukkit.Keyed keyed) {
             String key = keyed.getKey().getKey();
-            if (key.equals("beginning_relic") || key.equals("life_orb")) return key;
+            if (key.equals("beginning_relic") || key.equals("life_orb") || key.equals("hyper_gap_70")) return key;
             // DÍA 50: la Hyper Golden Apple + pide 8 bloques de oro por casilla (antes, 1)
             if (key.equals("hyper_gap") && GameManager.getInstance().getDay() >= 50) return key;
         }
         return null;
     }
 
-    /** Cuánto pide cada casilla: 32 bloques de diamante, 8 de oro, 64 de lo demás del Orbe, 1 el resto. */
-    private static int cost(ItemStack item) {
+    /**
+     * Cuánto pide cada casilla: 32 bloques de diamante, 8 de oro, 64 de lo demás del Orbe, 1 el resto. Hyper del
+     * día 70: 1 stack de manzanas doradas y 1 Plan B Potion por casilla.
+     */
+    private static int cost(String recipe, ItemStack item) {
         if (item == null || item.getType().isAir()) return 0;
+        if (recipe.equals("hyper_gap_70")) return item.getType() == Material.GOLDEN_APPLE ? 64 : 1;
         return switch (item.getType()) {
             case DIAMOND_BLOCK -> 32;
             case GOLD_BLOCK -> 8;
@@ -187,9 +195,9 @@ public class Day60Listener implements Listener {
         };
     }
 
-    private static boolean enough(ItemStack[] matrix) {
+    private static boolean enough(String recipe, ItemStack[] matrix) {
         for (ItemStack item : matrix) {
-            if (item != null && item.getAmount() < cost(item)) return false;
+            if (item != null && item.getAmount() < cost(recipe, item)) return false;
         }
         return true;
     }

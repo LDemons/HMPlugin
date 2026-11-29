@@ -109,6 +109,15 @@ public class RecipeManager {
                                 'G', Material.GOLD_BLOCK,
                                 'A', Material.GOLDEN_APPLE);
 
+                // DÍA 70: 1 stack de manzanas doradas rodeado de 8 Plan B Potions (Day60Listener gasta el stack y
+                // apaga la receta vieja)
+                registerShaped("hyper_gap_70", HMItems.createHyperGoldenApple(),
+                                "PPP",
+                                "PAP",
+                                "PPP",
+                                'P', new org.bukkit.inventory.RecipeChoice.ExactChoice(HMItems.createPlanBPotion()),
+                                'A', Material.GOLDEN_APPLE);
+
                 // Super Golden Apple (Lingotes de oro + Manzana dorada)
                 registerShaped("super_gap", HMItems.createSuperGoldenApple(),
                                 "GGG",
