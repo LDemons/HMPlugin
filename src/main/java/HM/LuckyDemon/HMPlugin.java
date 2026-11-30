@@ -5,7 +5,6 @@ import HM.LuckyDemon.utils.MessageUtils;
 import HM.LuckyDemon.utils.WebhookUtils;
 import HM.LuckyDemon.events.AncientDebrisListener;
 import HM.LuckyDemon.managers.ScoreboardManager;
-import HM.LuckyDemon.tasks.HeartbeatTask;
 import HM.LuckyDemon.events.ArmorSetListener;
 import HM.LuckyDemon.events.BedrockListener;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -102,16 +101,8 @@ public class HMPlugin extends JavaPlugin {
         // Tarea de Tormenta
         new HM.LuckyDemon.tasks.StormTask().runTaskTimer(this, 0L, 20L);
 
-        // --- NUEVA TAREA: HEARTBEAT DE DISCORD ---
-        // 20 ticks = 1 segundo. Leer la configuración del intervalo.
-        int intervalSecs = getConfig().getInt("discord_api.heartbeat_interval_secs", 15);
-        long intervalTicks = intervalSecs * 20L;
-
         // DÍA 40+: Mobs en Mushroom Islands (cada 10 segundos para pruebas)
         new HM.LuckyDemon.tasks.MushroomMobTask().runTaskTimer(this, 20L * 10, 20L * 10);
-
-        // La tarea comienza inmediatamente (0L) y se repite cada X ticks
-        new HeartbeatTask().runTaskTimer(this, 0L, intervalTicks);
 
         difficultyManager = new DifficultyManager(this);
 
@@ -136,6 +127,9 @@ public class HMPlugin extends JavaPlugin {
         }
 
         // Notificar webhook que el servidor está abierto
+        if (getConfig().getString("discord_webhook", "").isBlank()) {
+            getLogger().warning("discord_webhook vacío en config.yml: no se enviarán avisos a Discord.");
+        }
         WebhookUtils.sendServerStatus("abierto");
     }
 
