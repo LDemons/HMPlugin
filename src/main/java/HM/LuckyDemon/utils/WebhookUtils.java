@@ -4,6 +4,9 @@ import com.google.gson.JsonObject;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import HM.LuckyDemon.HMPlugin;
+import HM.LuckyDemon.beginning.BeginningManager;
+import HM.LuckyDemon.labyrinth.LabyrinthManager;
+import HM.LuckyDemon.managers.GameManager;
 
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -20,21 +23,35 @@ public class WebhookUtils {
     private static final int TIMEOUT_MS = 3000;
 
     public static void sendDeathNotification(Player player, String deathCause, int remainingLives, int maxLives, String deathMessage) {
+        // Datos del jugador y del servidor: se leen en el hilo principal, no desde async
+        String name = player.getName();
+        String uuid = player.getUniqueId().toString();
+        int ping = player.getPing();
+        double tps = Math.round(Bukkit.getTPS()[0] * 100) / 100.0;
+        int day = GameManager.getInstance().getDay();
+        String world = player.getWorld().getName();
+        String dimension = dimensionName(world);
+
         Bukkit.getScheduler().runTaskAsynchronously(HMPlugin.getInstance(), () -> {
             JsonObject json = new JsonObject();
             json.addProperty("tipo", "player_death");
-            json.addProperty("playerName", player.getName());
-            json.addProperty("playerUUID", player.getUniqueId().toString());
-            json.addProperty("playerHeadUrl", "https://minotar.net/avatar/" + player.getUniqueId().toString() + "/512.png");
+            json.addProperty("playerName", name);
+            json.addProperty("playerUUID", uuid);
+            json.addProperty("playerHeadUrl", "https://minotar.net/avatar/" + uuid + "/512.png");
             json.addProperty("deathCause", deathCause);
             json.addProperty("remainingLives", remainingLives);
             json.addProperty("maxLives", maxLives);
             json.addProperty("deathMessage", deathMessage);
+            json.addProperty("day", day);
+            json.addProperty("world", world);
+            json.addProperty("dimension", dimension);
+            json.addProperty("ping", ping);
+            json.addProperty("tps", tps);
             json.addProperty("timestamp", System.currentTimeMillis());
 
             String error = postJson(webhookUrl(), json.toString());
             if (error == null) {
-                Bukkit.getLogger().info("Notificación de muerte enviada correctamente para " + player.getName());
+                Bukkit.getLogger().info("Notificación de muerte enviada correctamente para " + name);
             } else {
                 Bukkit.getLogger().warning("Error al enviar notificación de muerte: " + error);
             }
@@ -86,6 +103,17 @@ public class WebhookUtils {
         } else {
             Bukkit.getLogger().warning("Error al enviar estado del servidor: " + error);
         }
+    }
+
+    private static String dimensionName(String world) {
+        return switch (world) {
+            case "world" -> "Overworld";
+            case "world_nether" -> "Nether";
+            case "world_the_end" -> "The End";
+            case BeginningManager.WORLD_NAME -> "The Beginning";
+            case LabyrinthManager.WORLD_NAME -> "The Labyrinth";
+            default -> world;
+        };
     }
 
     private static String webhookUrl() {
