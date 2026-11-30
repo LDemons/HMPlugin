@@ -7,6 +7,7 @@ import HM.LuckyDemon.HMPlugin;
 import HM.LuckyDemon.beginning.BeginningManager;
 import HM.LuckyDemon.labyrinth.LabyrinthManager;
 import HM.LuckyDemon.managers.GameManager;
+import HM.LuckyDemon.managers.LivesManager;
 
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -63,6 +64,8 @@ public class WebhookUtils {
         String name = player.getName();
         String uuid = player.getUniqueId().toString();
         int onlineCount = Bukkit.getOnlinePlayers().size();
+        int remainingLives = LivesManager.getInstance().getLives(player);
+        int maxLives = LivesManager.getInstance().getMaxLives();
 
         Bukkit.getScheduler().runTaskAsynchronously(HMPlugin.getInstance(), () -> {
             JsonObject json = new JsonObject();
@@ -71,6 +74,8 @@ public class WebhookUtils {
             json.addProperty("playerUUID", uuid);
             json.addProperty("playerHeadUrl", "https://minotar.net/avatar/" + uuid + "/512.png");
             json.addProperty("onlineCount", onlineCount);
+            json.addProperty("remainingLives", remainingLives);
+            json.addProperty("maxLives", maxLives);
             json.addProperty("timestamp", System.currentTimeMillis());
 
             String error = postJson(webhookUrl(), json.toString());
