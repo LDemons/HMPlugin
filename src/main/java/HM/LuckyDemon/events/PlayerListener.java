@@ -972,17 +972,10 @@ public class PlayerListener implements Listener {
             e.deathMessage(headerMsg.append(Component.newline()).append(deathMsg));
         }
 
-        // Obtener causa de muerte
-        Component deathMessageComponent = e.deathMessage();
-        String deathCause = deathMessageComponent != null
-                ? net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
-                        .serialize(deathMessageComponent)
-                : "Causa desconocida";
-
         // Enviar al webhook
         WebhookUtils.sendDeathNotification(
                 player,
-                deathCause,
+                deathCauseText.isBlank() ? "Causa desconocida" : deathCauseText,
                 remainingLives,
                 livesManager.getMaxLives(),
                 customMessage != null ? customMessage : "");
