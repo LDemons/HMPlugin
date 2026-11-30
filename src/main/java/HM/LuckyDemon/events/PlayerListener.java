@@ -89,6 +89,7 @@ public class PlayerListener implements Listener {
                 MessageUtils.send(p, "<red>Hay un evento de dificultad en curso: volverás al juego cuando termine.");
             } else revive(p);
         }
+        WebhookUtils.sendPlayerEvent("player_join", p);
     }
 
     // Muertos durante un evento de dificultad: esperan en espectador hasta que acabe, asi el mismo evento no mata
@@ -168,6 +169,9 @@ public class PlayerListener implements Listener {
         e.quitMessage(MessageUtils.format("<gray>[<red>-<gray>] <yellow>" + e.getPlayer().getName()));
         // Limpiar el registro cuando el jugador sale
         pvpMessageShown.remove(e.getPlayer().getUniqueId());
+        if (e.getReason() != PlayerQuitEvent.QuitReason.KICKED) {
+            WebhookUtils.sendPlayerEvent("player_leave", e.getPlayer());
+        }
     }
 
     // Aplicar scoreboard de vida

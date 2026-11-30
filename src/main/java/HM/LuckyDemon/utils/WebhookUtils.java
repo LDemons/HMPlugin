@@ -41,6 +41,28 @@ public class WebhookUtils {
         });
     }
 
+    public static void sendPlayerEvent(String tipo, Player player) {
+        // Leer datos del jugador en el hilo principal: no son seguros desde async
+        String name = player.getName();
+        String uuid = player.getUniqueId().toString();
+        int onlineCount = Bukkit.getOnlinePlayers().size();
+
+        Bukkit.getScheduler().runTaskAsynchronously(HMPlugin.getInstance(), () -> {
+            JsonObject json = new JsonObject();
+            json.addProperty("tipo", tipo);
+            json.addProperty("playerName", name);
+            json.addProperty("playerUUID", uuid);
+            json.addProperty("playerHeadUrl", "https://minotar.net/avatar/" + uuid + "/512.png");
+            json.addProperty("onlineCount", onlineCount);
+            json.addProperty("timestamp", System.currentTimeMillis());
+
+            String error = postJson(webhookUrl(), json.toString());
+            if (error != null) {
+                Bukkit.getLogger().warning("Error al enviar " + tipo + ": " + error);
+            }
+        });
+    }
+
     public static void sendServerStatus(String status) {
         sendServerStatus(status, false);
     }
