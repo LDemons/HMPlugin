@@ -229,9 +229,46 @@ public class BeginningManager implements Listener {
                 if (!world.getPersistentDataContainer().has(firstEntryKey)) {
                     world.getPersistentDataContainer().set(firstEntryKey, PersistentDataType.STRING, p.getName());
                     AchievementListener.grant(p, "yokoso");
+                    bless(p);
                 }
             }
         });
+    }
+
+    private static final int BLESSING_TICKS = 12 * 60 * 60 * 20; // 12 h, como el original
+
+    /** Bendición del Comienzo (al primero en entrar): Resistencia II 12 h. */
+    public void bless(Player p) {
+        p.addPotionEffect(new org.bukkit.potion.PotionEffect(PotionEffectType.RESISTANCE, BLESSING_TICKS, 1));
+        Bukkit.broadcast(MessageUtils.format("<light_purple><bold>Enhorabuena " + p.getName()
+                + ", has recibido la bendición del Comienzo por entrar primero a The Beginning. Suerte."));
+    }
+
+    /** Maldición de The Beginning (al último en entrar, la da un OP): Debilidad I y Lentitud I 12 h, sin leche. */
+    public void curse(Player p) {
+        p.addPotionEffect(new org.bukkit.potion.PotionEffect(PotionEffectType.WEAKNESS, BLESSING_TICKS, 0));
+        p.addPotionEffect(new org.bukkit.potion.PotionEffect(PotionEffectType.SLOWNESS, BLESSING_TICKS, 0));
+        p.getPersistentDataContainer().set(curseKey(), PersistentDataType.BYTE, (byte) 1);
+        Bukkit.broadcast(MessageUtils.format("<light_purple><bold>" + p.getName()
+                + ", ¡desgracia! Has recibido la maldición de The Beginning por entrar de último. No puedes tomar leche mientras dure."));
+    }
+
+    private NamespacedKey curseKey() {
+        return new NamespacedKey(plugin, "beginning_curse");
+    }
+
+    // En el original la leche estaba prohibida por regla (permaban); aquí no se puede tomar.
+    // shortcut: la maldición dura mientras quede la Debilidad (morir la quita, como en el original)
+    @EventHandler(ignoreCancelled = true)
+    public void onCursedMilk(org.bukkit.event.player.PlayerItemConsumeEvent e) {
+        Player p = e.getPlayer();
+        if (e.getItem().getType() != Material.MILK_BUCKET || !p.getPersistentDataContainer().has(curseKey())) return;
+        if (!p.hasPotionEffect(PotionEffectType.WEAKNESS)) {
+            p.getPersistentDataContainer().remove(curseKey());
+            return;
+        }
+        e.setCancelled(true);
+        p.sendActionBar(MessageUtils.format("<light_purple>La maldición de The Beginning no te deja tomar leche."));
     }
 
     /** Al acabar la tormenta del Overworld se acaba el Death Train y The Beginning vuelve a abrir. */

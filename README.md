@@ -7,6 +7,7 @@ Plugin de Paper (26.3, Java 25) inspirado en Permadeath, a estilo propio. Cada d
 - 3 vidas por jugador. Al perder una sale una animacion de corazon roto (requiere el resource pack, que el plugin envia solo al entrar).
 - Al morir todos ven la cabeza del jugador recibiendo un golpe con "Una vida menos" (o "¡Permadeath!" si era la ultima).
 - Sin vidas: permadeath y no puede volver a entrar (los op si).
+- No entrar al server 7 dias seguidos quita 1 vida (una por cada 7 dias); se anuncia al volver.
 - Mensajes y sonido de muerte propios, cabeza del jugador al morir, corazones en el tab, menciones en el chat (`@jugador`, `@everyone`) y avisos a Discord.
 - En el tab y en el chat cada jugador sale con la cabeza de su skin y un corazon con sus vidas: verde 3, amarillo 2, rojo 1, gris 0.
 - Sin PvP hasta el dia 40.
@@ -56,7 +57,7 @@ Plugin de Paper (26.3, Java 25) inspirado en Permadeath, a estilo propio. Cada d
 
 Desde aqui los mobs especiales llevan nombre propio (sale en las muertes).
 
-- Pisar bedrock te lanza por los aires.
+- Pisar bedrock te lanza por los aires (menos en el Nether y en The Labyrinth).
 - **Creeper Electrico** (todos los creepers).
 - **Pillager Invisible** con ballesta Quick Charge X.
 - **Pigman Blindado** (armadura de diamante).
@@ -78,6 +79,7 @@ Desde aqui los mobs especiales llevan nombre propio (sale en las muertes).
 **Jugadores**
 - PvP activado.
 - Vida maxima -4 corazones.
+- Los supervivientes reciben una **Medalla de Superviviente** (la reparte un OP): un totem que nunca falla. Cuenta como uno de los totems que se gastan y no se gasta como totem de relleno.
 - Totems con 3% de fallo y gastan 2.
 - 5 slots del inventario bloqueados (los libera la **Reliquia del Fin**: 2 shulker shells y un bloque de diamante; las teclas numericas y la F tampoco sirven para sacar los bloqueadores).
 - **Super Golden Apple +** (8 lingotes de oro + manzana dorada): Health Boost I 5 min.
@@ -119,6 +121,7 @@ Desde aqui los mobs especiales llevan nombre propio (sale en las muertes).
 - Aparece el dia 40: un portal flotante escondido en algun lugar del Overworld (a menos de 3000 bloques del centro).
 - Antes del dia 50, entrar al portal te mata y se anuncia en el chat.
 - Desde el dia 50 se puede entrar. Se cierra durante el Death Train (la lluvia normal no) y saca a todos los que esten dentro.
+- El primero en entrar recibe la **Bendicion del Comienzo** (Resistencia II 12 h). El ultimo en entrar recibe la **Maldicion de The Beginning** de mano de un OP (Debilidad y Lentitud 12 h, sin poder tomar leche).
 - Mundo de islas de purpur con arboles de sea lantern, islas chicas con spawners, cofres y bloques de Netherite Infernal, y ciudades Ytic (una cada 256x256 bloques).
 - Mobs: **Wither Skeleton Rosáceo** (100 de vida, espada de netherite con Filo, Speed III), **Vex Definitivo**
   (calabaza encantada en la cabeza, cristal del End con Filo XV y Empuje XX; solo sale de los spawners de las estructuras),
@@ -244,7 +247,7 @@ Desde aqui los mobs especiales llevan nombre propio (sale en las muertes).
 - The Beginning tiene el doble de mobs y sus spawners van el doble de rapido.
 - Cualquiera de los dos sets infernales (Armadura Infernal o Netherite Infernal) da Fuerza I mientras lo lleves puesto.
 - Quien pierde su ultima vida deja un **Maniqui** con su skin, su armadura y lo que tenia en las manos, que ataca a los vivos y nunca desaparece. Tiene la vida de un jugador y al matarlo suelta todo su inventario.
-- **The Labyrinth**: en el techo del Nether hay un arco verde que lleva a un laberinto infinito. Muros de 70 de alto y 5 de ancho que no se rompen, con un techo invisible encima (no se puede subir ni volar por arriba). Se llega a un gran oasis de unos 200x200 bloques en el centro, con lago y arboles altos, y salidas a los 4 lados; al salir el pasto se va mezclando poco a poco con musgo y tierra hasta quedar en piedra. Hay barriles con loot (casi siempre de 1 stack y medio a 3 stacks y medio de manzanas doradas) y Plan B Potions arrojadizas (Resistencia V 5 s) en algunos callejones sin salida, en campamentos abandonados (fogata apagada, troncos, telaranas y cosas tiradas), y solo se vuelve a casa por los portales verdes que hay al azar, que tienen un rayo de faro verde hasta el cielo y pasto alrededor como el oasis. Salen Arañas Gigantes, Blazes, Breezes y Armadillos. No se cierra con el Death Train. Dentro siempre es de noche y tienes Speed III. Hay telaranas por las paredes, el techo y las esquinas, y puentes de hojas de muralla a muralla, como lianas viejas gigantes, con enredaderas y lianas con bayas colgando.
+- **The Labyrinth**: en el techo del Nether hay un arco verde que lleva a un laberinto infinito. Muros de 70 de alto y 5 de ancho que no se rompen, con un techo invisible encima (no se puede subir ni volar por arriba). Se llega a un gran oasis de unos 200x200 bloques en el centro, con lago y arboles altos, y salidas a los 4 lados; al salir el pasto se va mezclando poco a poco con musgo y tierra hasta quedar en un suelo de piedra, piedra labrada con y sin musgo, grava y escaleras. Hay barriles con loot (casi siempre de 1 stack y medio a 3 stacks y medio de manzanas doradas) y Plan B Potions arrojadizas (Resistencia V 5 s) en algunos callejones sin salida, en campamentos abandonados (fogata apagada, troncos, telaranas y cosas tiradas), y solo se vuelve a casa por los portales verdes que hay al azar (pocos, y siempre a mas de 150 bloques de la muralla del oasis), que tienen un rayo de faro verde hasta el cielo y pasto alrededor como el oasis. Salen Arañas Gigantes, Blazes, Breezes y Armadillos. No se cierra con el Death Train. Dentro siempre es de noche y tienes Speed III. En ninguna sala se puede planear con elytras. Cada sala tiene un barril; el de la Fragua, el Nido y el Cementerio guarda ademas un Escudo Legendario irrompible. Dentro del laberinto los temporizadores del dia 60 y 70 (Wither, TNT, yunque, experiencia y AFK) se quedan quietos hasta salir. Hay telaranas por las paredes, el techo y las esquinas, y puentes de hojas de muralla a muralla, como lianas viejas gigantes, con enredaderas y lianas con bayas colgando. Las murallas mezclan muchos tipos de piedra y algunos tramos estan gastados, con bloques que faltan a trozos, y muy de vez en cuando tienen un agujero para pasar de un pasillo a otro. El suelo no se puede picar ni explotar (salvo las tablas de los puentes). Cada unos 750 bloques hay una sala gigante tematica, del tamano del oasis (unos 250x250), con solo 2 puertas (oeste y este); el suelo de los pasillos se va pareciendo a la sala antes de llegar: la Alcantarilla (canales de agua abajo que se cruzan por parkour sobre pilares, entre torres de ladrillo), el Nido de Arañas (lleno de telarañas, huevos gigantes de lana, agujas de piedra envueltas en capullos, telarañas gigantes de lana en lo alto y el barril sobre un montículo de huesos; salen arañas gigantes), el Jardin Inundado (selva con charcos, arboles gigantes con lianas, raices de mangle y bayas; solo salen Pandas Gigantes, siempre enfermos), el Cementerio (tumbas torcidas, velas y obeliscos alrededor de una torre con escalera de caracol por fuera, rota en los ultimos pisos, y el barril arriba; salen sobre todo Blazes y Breezes), el Abismo (un vacio de lava que se cruza por un puente de madera delgado y roto, con una isla en el centro y agujas de roca) y la Fragua de los Blazes (zona quemada con lava y fuego y pilares de basalto gigantes, algunos con cascadas de lava; el barril esta arriba de un templo escalonado rodeado de un foso de lava; salen blazes).
 
 ## Logros
 
@@ -261,5 +264,5 @@ Salen en el menu de logros (tecla L), pestana **HM**.
 
 ## Comandos
 
-- `/hm` (alias `/permadeath`): `items`, `day`, `awake`, `mensaje`, `lives`, `resetlives`, `addlife`, `reducestorm`, `resetdifficulty`, `resethealth`, `netheriteArmor`, `finalmsg`, `beginning [tp]` (OP: donde esta el portal a The Beginning y si esta abierto; con `tp` te lleva), `labyrinth [tp|entrar]` (OP: donde esta el arco a The Labyrinth; `tp` te lleva al arco, `entrar` al oasis), `evento` (OP: gira la tragamonedas de eventos), `infernal` (OP: herramientas de netherite irrompibles y armadura de Netherite Infernal completa), `manzanas` (OP: una Super y una Hyper Golden Apple +), `slimes` (OP: empieza una lluvia de slimes, dia 70+), `modulo` (OP: crea un Modulo de la Muerte), `timers` (cuanto falta para el Wither, la TNT, la experiencia y el AFK; `timers on` lo muestra a la derecha con iconos animados, `timers off` lo quita).
+- `/hm` (alias `/permadeath`): `items`, `day`, `awake`, `mensaje`, `lives`, `resetlives`, `addlife`, `reducestorm`, `resetdifficulty`, `resethealth`, `netheriteArmor`, `finalmsg`, `beginning [tp|bendicion <jugador>|maldicion <jugador>]` (OP: donde esta el portal a The Beginning y si esta abierto; con `tp` te lleva; `bendicion`/`maldicion` las dan a un jugador), `labyrinth [tp|entrar]` (OP: donde esta el arco a The Labyrinth; `tp` te lleva al arco, `entrar` al oasis), `evento` (OP: gira la tragamonedas de eventos), `infernal` (OP: herramientas de netherite irrompibles y armadura de Netherite Infernal completa), `manzanas` (OP: una Super y una Hyper Golden Apple +), `medallas [cantidad]` (OP: Medallas de Superviviente para repartir; sin cantidad, una por jugador conectado con vidas), `slimes` (OP: empieza una lluvia de slimes, dia 70+), `modulo` (OP: crea un Modulo de la Muerte), `timers` (cuanto falta para el Wither, la TNT, la experiencia y el AFK; `timers on` lo muestra a la derecha con iconos animados, `timers off` lo quita).
 - `/hmreload` (alias `/hmr`), permiso `hmplugin.reload`.

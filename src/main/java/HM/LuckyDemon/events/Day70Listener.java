@@ -94,12 +94,14 @@ public class Day70Listener implements Listener {
     private void tick() {
         if (day() < 70) return;
         for (Player p : Bukkit.getOnlinePlayers()) {
-            tickAfk(p);
+            // En The Labyrinth los temporizadores (y el AFK) se quedan quietos hasta salir
+            boolean labyrinth = HM.LuckyDemon.labyrinth.LabyrinthManager.isLabyrinth(p.getWorld());
+            if (!labyrinth) tickAfk(p);
             if (!playing(p)) continue;
             World w = p.getWorld();
             boolean overworld = w.getEnvironment() == World.Environment.NORMAL;
 
-            if (p.getGameMode() == GameMode.SURVIVAL) {
+            if (p.getGameMode() == GameMode.SURVIVAL && !labyrinth) {
                 tickTimers(p);
             }
 

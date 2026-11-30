@@ -83,6 +83,38 @@ public class HMItems {
         return potion;
     }
 
+    /** Escudo Legendario (día 70): irrompible, sale en el barril de cada sala especial de The Labyrinth. */
+    public static ItemStack createLegendaryShield() {
+        ItemStack shield = new ItemBuilder(Material.SHIELD)
+                .name("<gold>Escudo Legendario")
+                .lore("<gray>Irrompible. Solo aparece en las", "<gray>salas de The Labyrinth.")
+                .pdc("permadeath_item", "legendary_shield")
+                .build();
+        shield.editMeta(org.bukkit.inventory.meta.ShieldMeta.class, meta -> {
+            meta.setUnbreakable(true);
+            meta.setEnchantmentGlintOverride(true);
+            meta.setBaseColor(org.bukkit.DyeColor.BLACK);
+            meta.addPattern(new org.bukkit.block.banner.Pattern(org.bukkit.DyeColor.YELLOW, org.bukkit.block.banner.PatternType.RHOMBUS));
+            meta.addPattern(new org.bukkit.block.banner.Pattern(org.bukkit.DyeColor.BLACK, org.bukkit.block.banner.PatternType.CIRCLE));
+            meta.addPattern(new org.bukkit.block.banner.Pattern(org.bukkit.DyeColor.YELLOW, org.bukkit.block.banner.PatternType.BORDER));
+        });
+        return shield;
+    }
+
+    /**
+     * Medalla de Superviviente (del original, la reparte un OP): tótem que nunca falla. Desde el 40 cuenta como uno
+     * de los tótems que se gastan (TotemFailListener).
+     */
+    public static ItemStack createSurvivorMedal() {
+        ItemStack item = new ItemBuilder(Material.TOTEM_OF_UNDYING)
+                .name("<dark_red><bold>[<red>☠<dark_red>]</bold> <gold><bold>Medalla de Superviviente</bold> <dark_red><bold>[<red>☠<dark_red>]")
+                .lore("<gray>Un tótem que nunca falla.")
+                .pdc("permadeath_item", "survivor_medal")
+                .build();
+        item.editMeta(meta -> meta.setEnchantmentGlintOverride(true));
+        return item;
+    }
+
     /**
      * Antibombas (día 70): llevándola encima no explota la TNT de cada 30 min. Estrella de fuegos artificiales con
      * el modelo de la TNT: no se puede poner como bloque.
@@ -126,7 +158,7 @@ public class HMItems {
             String id = pdc.get(idKey, org.bukkit.persistence.PersistentDataType.STRING);
             // La TNT Encantada usa la textura normal de la TNT: no tiene modelo propio en el pack. Antes se le ponía
             // hmplugin:enchanted_tnt y se veía sin textura; a esas se les quita
-            if ("enchanted_tnt".equals(id) || "plan_b".equals(id)) { // la Plan B tampoco tiene modelo propio
+            if ("enchanted_tnt".equals(id) || "plan_b".equals(id) || "legendary_shield".equals(id) || "survivor_medal".equals(id)) { // la Plan B tampoco tiene modelo propio
                 if (item.getItemMeta().hasItemModel()) {
                     item.editMeta(meta -> meta.setItemModel(null));
                     inv.setItem(i, item);

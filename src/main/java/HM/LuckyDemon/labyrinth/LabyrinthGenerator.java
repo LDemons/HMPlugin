@@ -54,13 +54,20 @@ public class LabyrinthGenerator extends ChunkGenerator {
         long seed = info.getSeed();
         boolean oasis = Maze.oasis(cx, cz);
         boolean portal = !oasis && Maze.portal(seed, cx, cz);
+        int[] room = oasis ? null : Maze.room(seed, cx, cz);
+        int[] near = oasis ? null : room != null ? room : LabyrinthRooms.nearRoom(seed, cx, cz);
+        // Bedrock hondo: el canal y el pozo de las salas bajan hasta 30 bloques sin abrirse al vacío
+        chunk.setRegion(0, FLOOR - 32, 0, 16, FLOOR, 16, Material.BEDROCK);
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
                 int wx = cx * 16 + x, wz = cz * 16 + z;
-                for (int y = FLOOR - 4; y < FLOOR; y++) chunk.setBlock(x, y, z, Material.BEDROCK);
                 chunk.setBlock(x, Maze.WALL_TOP + 1, z, Material.BARRIER);
                 if (Maze.isWall(seed, wx, wz)) {
-                    for (int y = FLOOR; y <= Maze.WALL_TOP; y++) chunk.setBlock(x, y, z, wallBlock(random));
+                    wall(seed, random, chunk, x, z, wx, wz);
+                    continue;
+                }
+                if (room != null && LabyrinthRooms.inside(room, wx, wz)) {
+                    vine(seed, random, chunk, x, z, wx, wz);
                     continue;
                 }
                 // Cuánto pasto hay aquí (0 piedra, 1 pasto), con ruido para que el paso no sea en línea recta
@@ -70,6 +77,9 @@ public class LabyrinthGenerator extends ChunkGenerator {
                     else grass(random, chunk, x, z);
                 } else if (green > 0.4) {
                     mixedFloor(random, chunk, x, z);
+                } else if (near != null && random.nextDouble() < LabyrinthRooms.blend(near, wx, wz)
+                        + SimplexNoiseGenerator.getNoise(wx / 9.0, wz / 9.0 + seed % 613) * 0.25) {
+                    LabyrinthRooms.blendFloor(near, random, chunk, x, z); // la sala se nota antes de llegar
                 } else {
                     mazeFloor(random, chunk, x, z);
                 }
@@ -78,6 +88,10 @@ public class LabyrinthGenerator extends ChunkGenerator {
             }
         }
         if (oasis) return;
+        if (room != null) {
+            LabyrinthRooms.generate(seed, room, random, cx, cz, chunk);
+            return;
+        }
         if (portal) {
             portal(chunk);
             return;
@@ -86,10 +100,44 @@ public class LabyrinthGenerator extends ChunkGenerator {
         bridges(seed, random, cx, cz, chunk);
     }
 
+    /**
+     * Muro con la cara gastada: en la capa de fuera faltan bloques a manchas y en la segunda alguno más hondo (quedan
+     * al menos 3 de grosor). Si el tramo tiene agujero (Maze.holeTop), se abre hasta esa altura.
+     */
+    private static void wall(long seed, Random random, ChunkData chunk, int x, int z, int wx, int wz) {
+        int depth = 0;
+        for (BlockFace f : SIDES) {
+            if (!Maze.isWall(seed, wx + f.getModX(), wz + f.getModZ())) depth = 1;
+            else if (depth == 0 && !Maze.isWall(seed, wx + 2 * f.getModX(), wz + 2 * f.getModZ())) depth = 2;
+        }
+        int hole = Maze.holeTop(seed, wx, wz);
+        // Solo algunos tramos están rotos (manchas grandes), y dentro de ellos los huecos van juntos
+        boolean worn = depth > 0 && SimplexNoiseGenerator.getNoise(wx / 40.0, wz / 40.0 + seed % 577) > 0.1;
+        // Bajo el suelo también es muro: el canal y las grietas de las salas no dejan ver bedrock
+        for (int y = FLOOR - 31; y < FLOOR; y++) chunk.setBlock(x, y, z, wallBlock(random, y));
+        for (int y = FLOOR; y <= Maze.WALL_TOP; y++) {
+            if (y == FLOOR && hole > 0) {
+                chunk.setBlock(x, y, z, random.nextBoolean() ? Material.COBBLESTONE : Material.MOSSY_COBBLESTONE);
+                continue;
+            }
+            if (y <= hole) continue;
+            if (worn && y > FLOOR) {
+                double n = SimplexNoiseGenerator.getNoise(wx / 6.0, y / 9.0, wz / 6.0 + seed % 991);
+                if (n > (depth == 1 ? 0.55 : 0.78)) continue;
+            }
+            chunk.setBlock(x, y, z, wallBlock(random, y));
+        }
+    }
+
     /** Telarañas: por las paredes, arriba junto al techo, en las esquinas y alguna suelta por el suelo. */
     private static void webs(long seed, Random random, ChunkData chunk, int x, int z, int wx, int wz) {
         int walls = 0;
         for (BlockFace f : SIDES) if (Maze.isWall(seed, wx + f.getModX(), wz + f.getModZ())) walls++;
+        if (walls > 0 && random.nextInt(30) == 0) { // escombros caídos del muro
+            chunk.setBlock(x, FLOOR + 1, z, random.nextInt(3) == 0 ? Material.GRAVEL
+                    : random.nextBoolean() ? Material.COBBLESTONE_SLAB : Material.MOSSY_COBBLESTONE);
+            return;
+        }
         if (walls == 0) {
             if (random.nextInt(250) == 0) chunk.setBlock(x, FLOOR + 1, z, Material.COBWEB);
             return;
@@ -199,14 +247,18 @@ public class LabyrinthGenerator extends ChunkGenerator {
         else if (roll < 24) chunk.setBlock(x, FLOOR + 1, z, random.nextBoolean() ? Material.POPPY : Material.DANDELION);
     }
 
-    /** Pasillos: piedra, piedra labrada y escaleras boca abajo (planas por arriba), con algún botón o placa. */
+    private static final Material[] FLOOR_STAIRS = { Material.STONE_STAIRS, Material.COBBLESTONE_STAIRS, Material.MOSSY_COBBLESTONE_STAIRS };
+
+    /** Pasillos: piedra, piedra labrada (con y sin musgo), grava y escaleras boca abajo (planas por arriba), con algún botón o placa. */
     private static void mazeFloor(Random random, ChunkData chunk, int x, int z) {
         int roll = random.nextInt(100);
         BlockData floor;
-        if (roll < 45) floor = Material.STONE.createBlockData();
-        else if (roll < 75) floor = Material.COBBLESTONE.createBlockData();
+        if (roll < 30) floor = Material.STONE.createBlockData();
+        else if (roll < 50) floor = Material.COBBLESTONE.createBlockData();
+        else if (roll < 65) floor = Material.MOSSY_COBBLESTONE.createBlockData();
+        else if (roll < 75) floor = Material.GRAVEL.createBlockData();
         else {
-            Stairs stairs = (Stairs) (roll < 88 ? Material.STONE_STAIRS : Material.COBBLESTONE_STAIRS).createBlockData();
+            Stairs stairs = (Stairs) FLOOR_STAIRS[random.nextInt(FLOOR_STAIRS.length)].createBlockData();
             stairs.setHalf(org.bukkit.block.data.Bisected.Half.TOP);
             stairs.setFacing(SIDES[random.nextInt(4)]);
             floor = stairs;
@@ -222,9 +274,22 @@ public class LabyrinthGenerator extends ChunkGenerator {
         }
     }
 
-    private static Material wallBlock(Random random) {
+    /** Muro: sobre todo piedra labrada, con más musgo abajo y más grietas arriba, y otras piedras sueltas. */
+    private static Material wallBlock(Random random, int y) {
         int r = random.nextInt(100);
-        return r < 60 ? Material.STONE_BRICKS : r < 85 ? Material.MOSSY_STONE_BRICKS : Material.CRACKED_STONE_BRICKS;
+        boolean low = y < FLOOR + 20;
+        if (r < 32) return Material.STONE_BRICKS;
+        if (r < (low ? 52 : 42)) return Material.MOSSY_STONE_BRICKS;
+        if (r < 58) return Material.CRACKED_STONE_BRICKS;
+        if (r < 65) return Material.COBBLESTONE;
+        if (r < (low ? 76 : 70)) return Material.MOSSY_COBBLESTONE;
+        if (r < 81) return Material.STONE;
+        if (r < 86) return Material.ANDESITE;
+        if (r < 90) return Material.TUFF_BRICKS;
+        if (r < 93) return Material.POLISHED_ANDESITE;
+        if (r < 96) return Material.TUFF;
+        if (r < 98) return Material.CHISELED_STONE_BRICKS;
+        return Material.CHISELED_TUFF_BRICKS;
     }
 
     /** Enredaderas colgando del muro en 1 de cada 4 columnas pegadas a él. */
@@ -314,6 +379,20 @@ public class LabyrinthGenerator extends ChunkGenerator {
         return List.of(new BlockPopulator() {
             @Override
             public void populate(WorldInfo info, Random random, int cx, int cz, LimitedRegion region) {
+                // Jardín inundado: 1 o 2 árboles de pantano o azalea por chunk, solo sobre tierra
+                int[] room = Maze.oasis(cx, cz) ? null : Maze.room(info.getSeed(), cx, cz);
+                if (room != null) {
+                    if (room[2] != Maze.Room.GARDEN.ordinal()) return;
+                    for (int n = 1 + random.nextInt(2); n > 0; n--) {
+                        int x = cx * 16 + 3 + random.nextInt(11), z = cz * 16 + 3 + random.nextInt(11);
+                        Material soil = region.getType(x, FLOOR, z);
+                        if (!LabyrinthRooms.inside(room, x, z) || (soil != Material.MUD && soil != Material.GRASS_BLOCK
+                                && soil != Material.MOSS_BLOCK)) continue;
+                        TreeType[] trees = { TreeType.MANGROVE, TreeType.TALL_MANGROVE, TreeType.AZALEA, TreeType.JUNGLE_BUSH };
+                        region.generateTree(new Location(null, x, FLOOR + 1, z), random, trees[random.nextInt(trees.length)]);
+                    }
+                    return;
+                }
                 // Casilla de portal de salida: la mitad lleva un árbol en una esquina, lejos del marco
                 if (!Maze.oasis(cx, cz) && Maze.portal(info.getSeed(), cx, cz) && random.nextBoolean()) {
                     region.generateTree(new Location(null, cx * 16 + 6, FLOOR + 1, cz * 16 + 14), random, TreeType.TREE);

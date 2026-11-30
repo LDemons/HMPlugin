@@ -84,6 +84,17 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
             HM.LuckyDemon.beginning.BeginningManager bm = HM.LuckyDemon.HMPlugin.getInstance().getBeginningManager();
+            if (args.length > 1 && (args[1].equalsIgnoreCase("bendicion") || args[1].equalsIgnoreCase("maldicion"))) {
+                Player target = args.length > 2 ? org.bukkit.Bukkit.getPlayer(args[2]) : null;
+                if (target == null) {
+                    MessageUtils.send(player, "<red>Uso: /hm beginning " + args[1].toLowerCase() + " <jugador conectado>");
+                } else if (args[1].equalsIgnoreCase("bendicion")) {
+                    bm.bless(target);
+                } else {
+                    bm.curse(target);
+                }
+                return true;
+            }
             org.bukkit.Location portal = bm.getOverworldPortal();
             if (portal == null) {
                 MessageUtils.send(player, "<red>The Beginning todavía no existe (aparece el día "
@@ -187,6 +198,30 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             }
             player.getInventory().addItem(HMItems.createSuperGoldenApple(), HMItems.createHyperGoldenApple());
             MessageUtils.send(player, "<green>Super y Hyper Golden Apple + entregadas.");
+            return true;
+        }
+
+        // Medallas de Superviviente para repartir: por defecto una por jugador conectado con vidas
+        if (args[0].equalsIgnoreCase("medallas")) {
+            if (!player.isOp()) {
+                MessageUtils.send(player, "<red>No tienes permisos.");
+                return true;
+            }
+            int amount;
+            try {
+                amount = args.length > 1 ? Integer.parseInt(args[1])
+                        : (int) org.bukkit.Bukkit.getOnlinePlayers().stream()
+                                .filter(p -> HM.LuckyDemon.managers.LivesManager.getInstance().getLives(p) > 0).count();
+            } catch (NumberFormatException ex) {
+                MessageUtils.send(player, "<red>Uso: /hm medallas [cantidad]");
+                return true;
+            }
+            amount = Math.max(1, Math.min(amount, 64));
+            for (int i = 0; i < amount; i++) {
+                player.getInventory().addItem(HMItems.createSurvivorMedal()).values()
+                        .forEach(rest -> player.getWorld().dropItem(player.getLocation(), rest));
+            }
+            MessageUtils.send(player, "<green>" + amount + " Medalla(s) de Superviviente entregadas.");
             return true;
         }
 
@@ -625,7 +660,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             // Sugerir subcomandos principales
             List<String> subcommands = Arrays.asList("day", "items", "awake", "mensaje", "lives", "resetlives",
                     "addlife", "reducestorm", "resetdifficulty", "resethealth", "netheriteArmor", "finalmsg",
-                    "beginning", "labyrinth", "evento", "infernal", "manzanas", "timers", "slimes", "modulo");
+                    "beginning", "labyrinth", "evento", "infernal", "manzanas", "medallas", "timers", "slimes", "modulo");
             return subcommands.stream()
                     .filter(sub -> sub.toLowerCase().startsWith(args[0].toLowerCase()))
                     .collect(Collectors.toList());
@@ -659,7 +694,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             }
 
             if (subcommand.equals("beginning") && sender.isOp()) {
-                return "tp".startsWith(args[1].toLowerCase()) ? List.of("tp") : List.of();
+                return java.util.stream.Stream.of("tp", "bendicion", "maldicion").filter(o -> o.startsWith(args[1].toLowerCase())).collect(Collectors.toList());
             }
 
             if (subcommand.equals("day") && sender.isOp()) {

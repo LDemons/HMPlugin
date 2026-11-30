@@ -173,7 +173,8 @@ public class DifficultyManager {
 
                     // DÍA 60: cada 60 min jugados en supervivencia sale un Wither 5 bloques encima (como el original,
                     // tiempo guardado por jugador). Arranca como uno invocado: carga y explota al salir
-                    if (currentDay >= 60 && player.getGameMode() == org.bukkit.GameMode.SURVIVAL) {
+                    if (currentDay >= 60 && player.getGameMode() == org.bukkit.GameMode.SURVIVAL
+                            && !HM.LuckyDemon.labyrinth.LabyrinthManager.isLabyrinth(w)) { // en el laberinto se pausa
                         org.bukkit.NamespacedKey witherKey = new org.bukkit.NamespacedKey(plugin, "wither_timer");
                         int secs = player.getPersistentDataContainer().getOrDefault(witherKey,
                                 org.bukkit.persistence.PersistentDataType.INTEGER, 0) + 2;
@@ -1589,6 +1590,15 @@ public class DifficultyManager {
         }
         spider.getAttribute(org.bukkit.attribute.Attribute.SCALE).setBaseValue(scale);
         setSpecialName(spider, "Araña Gigante", net.kyori.adventure.text.format.NamedTextColor.DARK_GREEN);
+    }
+
+    /** Panda Gigante del Jardín Inundado de The Labyrinth: siempre enfermo (gen débil), con los efectos del día. */
+    public void makeGiantPanda(Panda panda, double scale) {
+        applyMobEffects(panda);
+        panda.setMainGene(Panda.Gene.WEAK);
+        panda.setHiddenGene(Panda.Gene.WEAK);
+        panda.getAttribute(org.bukkit.attribute.Attribute.SCALE).setBaseValue(scale);
+        setSpecialName(panda, "Panda Gigante", net.kyori.adventure.text.format.NamedTextColor.WHITE);
     }
 
     private List<PotionEffectType> getAvailableEffects() {

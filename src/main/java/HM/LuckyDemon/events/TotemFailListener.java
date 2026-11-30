@@ -61,6 +61,13 @@ public class TotemFailListener implements Listener {
             }
         }
 
+        // Medalla de Superviviente: nunca falla (como el original)
+        if (HM.LuckyDemon.items.HMItems.isItem(inv.getItem(hand), "survivor_medal")) {
+            Bukkit.broadcast(MessageUtils.format("<gray>¡El jugador <white>" + player.getName()
+                    + "<gray> ha usado su <gold>Medalla de Superviviente<gray>!"));
+            return;
+        }
+
         // Calcular probabilidad de fallo: 7% día 60+, 5% día 50+, 3% día 40+, 1% día 30-39
         int failChance = currentDay >= 60 ? 7 : currentDay >= 50 ? 5 : currentDay >= 40 ? 3 : 1;
         int roll = random.nextInt(100) + 1; // 1-100
@@ -126,7 +133,8 @@ public class TotemFailListener implements Listener {
         int usedSlot = usedHand == EquipmentSlot.HAND ? inv.getHeldItemSlot() : -1;
         for (int i = 0; i < 36; i++) {
             ItemStack item = inv.getItem(i);
-            if (i != usedSlot && item != null && item.getType() == Material.TOTEM_OF_UNDYING) {
+            if (i != usedSlot && item != null && item.getType() == Material.TOTEM_OF_UNDYING
+                    && !HM.LuckyDemon.items.HMItems.isItem(item, "survivor_medal")) { // las medallas no se gastan de relleno
                 item.setAmount(item.getAmount() - 1);
                 inv.setItem(i, item); // se vuelve a poner por si getItem devuelve una copia
                 return true;

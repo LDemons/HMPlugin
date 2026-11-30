@@ -25,6 +25,7 @@ import org.bukkit.entity.Blaze;
 import org.bukkit.entity.Breeze;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Monster;
+import org.bukkit.entity.Panda;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Spider;
 import org.bukkit.event.EventHandler;
@@ -119,6 +120,8 @@ public class LabyrinthManager implements Listener {
         world.setGameRule(GameRule.MOB_GRIEFING, false);
         // Siempre de noche (medianoche, sin ciclo)
         world.setGameRule(GameRule.DO_DAYLIGHT_CYCLE, false);
+        // El fuego de la fragua no se apaga ni se extiende
+        world.setGameRule(GameRule.DO_FIRE_TICK, false);
         world.setTime(18000);
         world.setSpawnLocation((int) LabyrinthGenerator.ARRIVAL_X, Maze.FLOOR_Y + 1, (int) LabyrinthGenerator.ARRIVAL_Z);
         // Que los muros se vean de lejos (el cliente también tiene que tener la distancia de renderizado alta)
@@ -195,6 +198,7 @@ public class LabyrinthManager implements Listener {
         for (Player p : world.getPlayers()) {
             // Dentro del laberinto siempre se tiene Speed III (se renueva cada 10 ticks; al salir se acaba solo)
             p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 40, 2, true, false));
+            if (p.isGliding() && roomAt(p.getLocation()) != null) p.setGliding(false); // entró planeando
             int pcx = p.getLocation().getBlockX() >> 4, pcz = p.getLocation().getBlockZ() >> 4;
             for (int cx = pcx - 2; cx <= pcx + 2; cx++) {
                 for (int cz = pcz - 2; cz <= pcz + 2; cz++) {
@@ -235,7 +239,9 @@ public class LabyrinthManager implements Listener {
                 && Maze.portal(world.getSeed(), b.getX() >> 4, b.getZ() >> 4)) {
             return true;
         }
-        return b.getY() >= Maze.FLOOR_Y && Maze.isWall(world.getSeed(), b.getX(), b.getZ());
+        // El suelo (y lo de abajo) tampoco: salvo las tablas de los puentes del abismo, que se pueden romper
+        if (b.getY() <= Maze.FLOOR_Y) return !org.bukkit.Tag.PLANKS.isTagged(t);
+        return Maze.isWall(world.getSeed(), b.getX(), b.getZ());
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -310,6 +316,11 @@ public class LabyrinthManager implements Listener {
             return;
         }
         BeginningManager.rollLoot(chest.getSnapshotInventory(), LOOT, random);
+        // El barril de la fragua, el nido y el cementerio guarda además un Escudo Legendario
+        Maze.Room kind = roomAt(block.getLocation());
+        if (kind == Maze.Room.FORGE || kind == Maze.Room.NEST || kind == Maze.Room.GRAVEYARD) {
+            chest.getSnapshotInventory().addItem(HM.LuckyDemon.items.HMItems.createLegendaryShield());
+        }
         chest.getPersistentDataContainer().set(lootedKey, PersistentDataType.BYTE, (byte) 1);
         chest.update();
     }
@@ -336,8 +347,11 @@ public class LabyrinthManager implements Listener {
             if (p.getGameMode() != GameMode.SURVIVAL && p.getGameMode() != GameMode.ADVENTURE) continue;
             int pcx = p.getLocation().getBlockX() >> 4, pcz = p.getLocation().getBlockZ() >> 4;
             if (Maze.oasis(pcx, pcz)) continue;
+            // Salas: en el jardín solo pandas gigantes, en el nido solo arañas, en la fragua solo blazes y en el
+            // cementerio blazes y breezes
+            Maze.Room kind = roomAt(p.getLocation());
             long count = p.getLocation().getNearbyLivingEntities(MOB_CAP_RADIUS).stream()
-                    .filter(en -> en instanceof Monster || en instanceof Armadillo).count();
+                    .filter(en -> en instanceof Monster || en instanceof Armadillo || en instanceof Panda).count();
             if (count >= MOB_CAP) continue;
             int cx = pcx + (random.nextBoolean() ? 1 : -1) * (2 + random.nextInt(2));
             int cz = pcz + random.nextInt(7) - 3;
@@ -349,10 +363,17 @@ public class LabyrinthManager implements Listener {
             if (Maze.oasis(cx, cz)) continue;
             Location loc = new Location(world, cx * 16 + 8 + random.nextInt(5) + 0.5, Maze.FLOOR_Y + 1,
                     cz * 16 + 8 + random.nextInt(5) + 0.5);
-            if (!loc.getBlock().isPassable() || !loc.clone().add(0, 1, 0).getBlock().isPassable()) continue;
-            int roll = random.nextInt(100);
+            if (!loc.getBlock().isPassable() || !loc.clone().add(0, 1, 0).getBlock().isPassable()
+                    || !loc.clone().add(0, -1, 0).getBlock().isSolid()) continue; // no en el canal ni el pozo
+            int roll = kind == Maze.Room.NEST ? 0 : kind == Maze.Room.FORGE ? 50
+                    : kind == Maze.Room.GRAVEYARD ? 45 + random.nextInt(40) : random.nextInt(100);
             LivingEntity mob;
-            if (roll < 45) {
+            if (kind == Maze.Room.GARDEN) {
+                if (roomAt(loc) != Maze.Room.GARDEN) continue; // los pandas solo salen dentro del jardín
+                Panda panda = world.spawn(loc, Panda.class);
+                dm.makeGiantPanda(panda, GIANT_SPIDER_SCALE);
+                mob = panda;
+            } else if (roll < 45) {
                 Spider s = world.spawn(loc, Spider.class);
                 dm.makeGiantSpider(s, GIANT_SPIDER_SCALE);
                 mob = s;
@@ -362,6 +383,20 @@ public class LabyrinthManager implements Listener {
                 dm.applyMobEffects(mob);
             }
             if (mob.isValid()) mob.setRemoveWhenFarAway(true);
+        }
+    }
+
+    /** Tipo de sala en esa posición del laberinto, o null fuera de las salas. */
+    private Maze.Room roomAt(Location l) {
+        int[] room = Maze.room(l.getWorld().getSeed(), l.getBlockX() >> 4, l.getBlockZ() >> 4);
+        return room == null ? null : Maze.Room.values()[room[2]];
+    }
+
+    /** En las salas no se planea con elytras (se cruzan a pie). */
+    @EventHandler(ignoreCancelled = true)
+    public void onGlide(org.bukkit.event.entity.EntityToggleGlideEvent e) {
+        if (e.isGliding() && isLabyrinth(e.getEntity().getWorld()) && roomAt(e.getEntity().getLocation()) != null) {
+            e.setCancelled(true);
         }
     }
 

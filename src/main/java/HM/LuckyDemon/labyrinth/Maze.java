@@ -2,6 +2,7 @@ package HM.LuckyDemon.labyrinth;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.List;
@@ -23,12 +24,21 @@ public final class Maze {
     /** Suelo (pasto). Los muros van de aqui a WALL_TOP y encima hay una capa de barreras. */
     public static final int FLOOR_Y = 64;
     public static final int WALL_TOP = FLOOR_Y + 70;
-    /** 1 de cada N casillas tiene un portal de vuelta; de los callejones sin salida, 1 de cada N tiene cofre. */
-    private static final int PORTAL_EVERY = 40;
-    private static final int CHEST_EVERY = 3;
+    /** 1 de cada N casillas tiene un portal de vuelta; de los callejones sin salida, 2 de cada 3 tienen barril. */
+    private static final int PORTAL_EVERY = 55;
+    /** Casillas de oasis a muralla antes del primer portal posible: 10 casillas = más de 150 bloques desde la muralla. */
+    private static final int PORTAL_MIN_CELLS = 9;
 
     /** Casillas del oasis (13x13 chunks: unos 200x200 bloques por dentro). */
     public static final int OASIS_MIN = -6, OASIS_MAX = 6;
+
+    /**
+     * Salas gigantes: una región entera (16x16 casillas, unos 250x250 bloques por dentro, como el oasis) sin muros
+     * dentro, en 1 de cada 3x3 regiones. Nunca hay dos pegadas, así que el resto del laberinto sigue conectado.
+     */
+    public static final int ROOM_CELLS = REGION, ROOM_EVERY = 3;
+
+    public enum Room { SEWER, NEST, GARDEN, GRAVEYARD, ABYSS, FORGE }
 
     private static final Map<Long, boolean[][]> CACHE = new ConcurrentHashMap<>();
 
@@ -51,6 +61,11 @@ public final class Maze {
 
     private static boolean open(long seed, int cx, int cz, boolean east) {
         int nx = east ? cx + 1 : cx, nz = east ? cz : cz + 1;
+        // Sala: sin muros dentro y solo 2 puertas (oeste y este). Nunca hay dos salas pegadas: si las dos casillas
+        // están en una sala, es la misma.
+        int[] ra = room(seed, cx, cz), rb = room(seed, nx, nz);
+        if (ra != null && rb != null) return true;
+        if (ra != null || rb != null) return east && roomDoor(seed, ra != null ? ra : rb, cz, ra == null);
         boolean a = oasis(cx, cz), b = oasis(nx, nz);
         if (a && b) return true;
         if (a || b) return exit(cx, cz, east);
@@ -70,6 +85,17 @@ public final class Maze {
         int k = east ? cz - rz * REGION : cx - rx * REGION;
         int pos = options.indexOf(k);
         return pos >= 0 && pos < BORDER_OPENINGS;
+    }
+
+    /** Fila de casillas de la puerta oeste (west) o este de la sala, lejos de las esquinas. */
+    private static boolean roomDoor(long seed, int[] room, int cz, boolean west) {
+        return cz == room[1] + doorRow(seed, room, west);
+    }
+
+    /** Fila de casillas (desde el norte de la sala) de su puerta oeste o este. */
+    static int doorRow(long seed, int[] room, boolean west) {
+        long h = hash(seed, room[0], room[1], 5);
+        return 3 + Math.floorMod(west ? h >>> 16 : h >>> 20, REGION - 6);
     }
 
     /** Las 4 salidas del oasis, en el medio de cada lado. */
@@ -122,9 +148,34 @@ public final class Maze {
         int cx = x >> 4, cz = z >> 4, lx = x & 15, lz = z & 15;
         if (lx >= WALL && lz >= WALL) return false;
         if (lx < WALL && lz < WALL) {
+            int[] room = room(seed, cx, cz);
+            if (room != null && Arrays.equals(room, room(seed, cx - 1, cz - 1))) return false;
             return !(oasis(cx, cz) && oasis(cx - 1, cz) && oasis(cx, cz - 1) && oasis(cx - 1, cz - 1));
         }
         return lx < WALL ? !openEast(seed, cx - 1, cz) : !openSouth(seed, cx, cz - 1);
+    }
+
+    /** 1 de cada N tramos de muro cerrado entre dos pasillos tiene un agujero para pasar. */
+    private static final int HOLE_EVERY = 30;
+
+    /**
+     * Agujero raro en un tramo de muro cerrado: hasta qué altura está abierto el bloque (x, z) del muro (el suelo,
+     * FLOOR_Y, queda), o -1. De 3 a 5 de ancho, 2 a 4 de alto y con el borde irregular.
+     */
+    public static int holeTop(long seed, int x, int z) {
+        int cx = x >> 4, cz = z >> 4, lx = x & 15, lz = z & 15;
+        if ((lx < WALL) == (lz < WALL)) return -1; // pilar o pasillo
+        boolean west = lx < WALL;
+        int ax = west ? cx - 1 : cx, az = west ? cz : cz - 1;
+        if (oasis(cx, cz) || oasis(ax, az) || room(seed, cx, cz) != null || room(seed, ax, az) != null
+                || (west ? openEast(seed, ax, az) : openSouth(seed, ax, az))) return -1;
+        long h = hash(seed, cx, cz, west ? 10 : 11);
+        if (Math.floorMod(h, HOLE_EVERY) != 0) return -1;
+        int off = Math.abs((west ? lz : lx) - (WALL + 3 + Math.floorMod(h >>> 8, 5)));
+        long j = hash(seed, x, z, 12);
+        int half = 1 + (int) (j & 1);
+        if (off > half) return -1;
+        return FLOOR_Y + 3 + (int) ((j >>> 1) & 1) - (off == half ? 1 : 0);
     }
 
     /** Lados abiertos de la casilla: oeste, este, norte, sur. */
@@ -137,19 +188,30 @@ public final class Maze {
         return n;
     }
 
-    /** Casilla con portal de vuelta a casa (nunca en el oasis ni pegada a él). */
+    /** Casilla con portal de vuelta a casa (nunca en el oasis, pegada a él ni en una sala). */
     public static boolean portal(long seed, int cx, int cz) {
-        return Math.max(Math.abs(cx), Math.abs(cz)) > OASIS_MAX + 3
-                && Math.floorMod(hash(seed, cx, cz, 3), PORTAL_EVERY) == 0;
+        return Math.max(Math.abs(cx), Math.abs(cz)) > OASIS_MAX + PORTAL_MIN_CELLS
+                && Math.floorMod(hash(seed, cx, cz, 3), PORTAL_EVERY) == 0 && room(seed, cx, cz) == null;
+    }
+
+    /**
+     * Sala gigante de la casilla: { casilla x de su esquina noroeste, casilla z, Room.ordinal() }, o null. Nunca cerca
+     * del oasis.
+     */
+    public static int[] room(long seed, int cx, int cz) {
+        int rx = Math.floorDiv(cx, REGION), rz = Math.floorDiv(cz, REGION);
+        // La región (0, 0) tiene parte del oasis
+        if (Math.floorMod(rx, ROOM_EVERY) != 0 || Math.floorMod(rz, ROOM_EVERY) != 0 || rx == 0 && rz == 0) return null;
+        return new int[]{ rx * REGION, rz * REGION, Math.floorMod(hash(seed, rx, rz, 5) >>> 40, Room.values().length) };
     }
 
     /** Callejón sin salida con cofre. */
     public static boolean chest(long seed, int cx, int cz) {
-        return !oasis(cx, cz) && !portal(seed, cx, cz) && Math.floorMod(hash(seed, cx, cz, 4), CHEST_EVERY) == 0
+        return !oasis(cx, cz) && !portal(seed, cx, cz) && Math.floorMod(hash(seed, cx, cz, 4), 3) != 0
                 && openSides(seed, cx, cz) == 1;
     }
 
-    private static long hash(long seed, long a, long b, long c) {
+    static long hash(long seed, long a, long b, long c) {
         long h = seed ^ a * 0x9E3779B97F4A7C15L ^ b * 0xC2B2AE3D27D4EB4FL ^ c * 0x165667B19E3779F9L;
         h ^= h >>> 33;
         h *= 0xff51afd7ed558ccdL;
@@ -162,7 +224,7 @@ public final class Maze {
     /** Comprobación rápida: desde el oasis se llega a todas las casillas de alrededor. Uso: java Maze.java */
     public static void main(String[] args) {
         long seed = 12345;
-        int r = 40;
+        int r = 80;
         boolean[][] seen = new boolean[2 * r + 1][2 * r + 1];
         Deque<int[]> q = new ArrayDeque<>();
         q.add(new int[]{ 0, 0 });
@@ -187,6 +249,19 @@ public final class Maze {
         int inner = 0;
         for (int x = -r + 17; x <= r - 17; x++) for (int z = -r + 17; z <= r - 17; z++) if (!seen[x + r][z + r]) inner++;
         if (inner != 0) throw new AssertionError(inner + " casillas sin llegar");
-        System.out.println("OK: todo conectado (sin llegar en el borde: " + missing + ")");
+        int rooms = 0;
+        for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) if (room(seed, x, z) != null) rooms++;
+        if (rooms == 0) throw new AssertionError("ninguna sala");
+        for (int[] o : new int[][]{ { 3 * REGION, 0 }, { 0, -3 * REGION }, { -3 * REGION, 3 * REGION } }) {
+            int doors = 0;
+            for (int k = 0; k < REGION; k++) {
+                if (openEast(seed, o[0] - 1, o[1] + k)) doors++;
+                if (openEast(seed, o[0] + REGION - 1, o[1] + k)) doors++;
+                if (openSouth(seed, o[0] + k, o[1] - 1)) doors++;
+                if (openSouth(seed, o[0] + k, o[1] + REGION - 1)) doors++;
+            }
+            if (doors != 2) throw new AssertionError("sala con " + doors + " puertas");
+        }
+        System.out.println("OK: todo conectado (sin llegar en el borde: " + missing + ", casillas de sala: " + rooms + ")");
     }
 }

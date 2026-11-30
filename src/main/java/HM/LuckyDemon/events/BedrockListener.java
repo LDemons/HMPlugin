@@ -20,7 +20,11 @@ public class BedrockListener implements Listener {
         Player player = event.getPlayer();
 
         // Solo aplicar desde día 30
-        if (plugin.getDifficultyManager().getCurrentDay() < 30) {
+        // En el Nether nunca (techo y suelo son de bedrock), ni en The Labyrinth: su suelo va sobre bedrock y los
+        // bloques más bajos que uno entero (barro, arena de almas) hacían que se leyera la bedrock de abajo
+        if (plugin.getDifficultyManager().getCurrentDay() < 30
+                || player.getWorld().getEnvironment() == org.bukkit.World.Environment.NETHER
+                || HM.LuckyDemon.labyrinth.LabyrinthManager.isLabyrinth(player.getWorld())) {
             return;
         }
 

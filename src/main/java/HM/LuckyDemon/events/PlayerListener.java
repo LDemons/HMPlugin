@@ -74,6 +74,12 @@ public class PlayerListener implements Listener {
         updateHealth(p);
         HM.LuckyDemon.items.HMItems.updateTextures(p.getInventory());
         HM.LuckyDemon.items.HMItems.updateTextures(p.getEnderChest());
+        Integer lost = inactivityLost.remove(p.getUniqueId());
+        if (lost != null) {
+            Bukkit.broadcast(MessageUtils.format("<red>" + p.getName() + " perdió " + lost
+                    + (lost == 1 ? " vida" : " vidas") + " por no jugar " + (lost * 7) + " días seguidos."));
+            p.playSound(p.getLocation(), Sound.ENTITY_ELDER_GUARDIAN_CURSE, 1f, 0.8f);
+        }
         // Si se desconecto durante los 5 s de espectador tras morir, el paso a supervivencia nunca se aplico
         if (p.getPersistentDataContainer().has(pendingRevive())
                 && HM.LuckyDemon.managers.LivesManager.getInstance().getLives(p) > 0) {
@@ -83,10 +89,40 @@ public class PlayerListener implements Listener {
         }
     }
 
+    // Inactividad: 1 vida menos por cada 7 dias seguidos sin entrar (se avisa en onJoin)
+    private static final long INACTIVE_MS = 7L * 24 * 60 * 60 * 1000;
+    private static final java.util.Map<UUID, Integer> inactivityLost = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private void checkInactivity(OfflinePlayer p) throws Exception {
+        if (!p.hasPlayedBefore()) return;
+        var config = HMPlugin.getInstance().getConfig();
+        String checkPath = "inactivity_checked." + p.getUniqueId();
+        long start = GameManager.getInstance().getStartDate().atStartOfDay(java.time.ZoneId.systemDefault())
+                .toInstant().toEpochMilli();
+        // desde la ultima salida, el inicio del HM o el ultimo castigo (si no, tras /hm resetlives se castigaria otra vez)
+        long since = Math.max(p.getLastSeen(), Math.max(start, config.getLong(checkPath, 0)));
+        long now = System.currentTimeMillis();
+        int lost = (int) ((now - since) / INACTIVE_MS);
+        if (lost <= 0) return;
+        // config y tab no son seguros fuera del hilo principal
+        Bukkit.getScheduler().callSyncMethod(HMPlugin.getInstance(), () -> {
+            var lives = HM.LuckyDemon.managers.LivesManager.getInstance();
+            config.set(checkPath, now);
+            lives.setLives(p, Math.max(0, lives.getLives(p) - lost));
+            return null;
+        }).get();
+        inactivityLost.put(p.getUniqueId(), lost);
+    }
+
     // Sin vidas no se vuelve a entrar (los op si, para poder usar /hm resetlives)
     @EventHandler
     public void onPreLogin(org.bukkit.event.player.AsyncPlayerPreLoginEvent e) {
         OfflinePlayer p = Bukkit.getOfflinePlayer(e.getUniqueId());
+        try {
+            checkInactivity(p);
+        } catch (Exception ex) {
+            HMPlugin.getInstance().getLogger().warning("No se pudo revisar la inactividad de " + e.getName() + ": " + ex);
+        }
         if (HMPlugin.getInstance().getConfig().getBoolean("game.ban_enabled", true) && !p.isOp()
                 && HM.LuckyDemon.managers.LivesManager.getInstance().getLives(p) <= 0) {
             e.disallow(org.bukkit.event.player.AsyncPlayerPreLoginEvent.Result.KICK_BANNED,
