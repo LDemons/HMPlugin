@@ -229,8 +229,15 @@ public class LabyrinthManager implements Listener {
 
     // ========== MUROS ==========
 
-    /** Muros, barreras de arriba y marcos de los portales: no se rompen ni con explosiones ni con pistones. */
+    /**
+     * Muros, barreras de arriba, suelo y marcos de los portales: no se rompen ni con explosiones ni con pistones.
+     * Picando, los muros sí (Nacho); lo demás no.
+     */
     private boolean isProtected(Block b) {
+        return isProtected(b, false);
+    }
+
+    private boolean isProtected(Block b, boolean mined) {
         if (!isLabyrinth(b.getWorld())) return false;
         if (b.getY() > Maze.WALL_TOP) return true;
         Material t = b.getType();
@@ -241,12 +248,12 @@ public class LabyrinthManager implements Listener {
         }
         // El suelo (y lo de abajo) tampoco: salvo las tablas de los puentes del abismo, que se pueden romper
         if (b.getY() <= Maze.FLOOR_Y) return !org.bukkit.Tag.PLANKS.isTagged(t);
-        return Maze.isWall(world.getSeed(), b.getX(), b.getZ());
+        return !mined && Maze.isWall(world.getSeed(), b.getX(), b.getZ());
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onWallBreak(BlockBreakEvent e) {
-        if (isProtected(e.getBlock())) e.setCancelled(true);
+        if (isProtected(e.getBlock(), true)) e.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -269,11 +276,33 @@ public class LabyrinthManager implements Listener {
         if (e.getBlocks().stream().anyMatch(this::isProtected)) e.setCancelled(true);
     }
 
-    /** El faro del portal viene de la generación: se crea su bloque al cargar el chunk para que tenga rayo. */
+    /**
+     * El faro del portal viene de la generación: se crea su bloque al cargar el chunk para que tenga rayo. Los
+     * spawners vacíos (solo los pone la torre del cementerio) pasan a ser de phantoms con cualquier luz.
+     */
     @EventHandler
     public void onPortalChunkLoad(org.bukkit.event.world.ChunkLoadEvent e) {
-        if (isLabyrinth(e.getWorld()) && Maze.portal(e.getWorld().getSeed(), e.getChunk().getX(), e.getChunk().getZ())) {
+        if (!isLabyrinth(e.getWorld())) return;
+        if (Maze.portal(e.getWorld().getSeed(), e.getChunk().getX(), e.getChunk().getZ())) {
             e.getChunk().getBlock(10, Maze.FLOOR_Y - 1, 10).getState();
+        }
+        for (org.bukkit.block.BlockState st : e.getChunk().getTileEntities()) {
+            if (!(st instanceof org.bukkit.block.CreatureSpawner s) || s.getSpawnedType() != null) continue;
+            s.setSpawnedType(org.bukkit.entity.EntityType.PHANTOM);
+            org.bukkit.block.spawner.SpawnerEntry entry = new org.bukkit.block.spawner.SpawnerEntry(
+                    s.getSpawnedEntity(), 1, new org.bukkit.block.spawner.SpawnRule(0, 15, 0, 15));
+            s.setPotentialSpawns(List.of(entry));
+            s.setSpawnedEntity(entry);
+            s.update(true, false);
+        }
+    }
+
+    /** Phantoms de los spawners de la torre: normales, sin jinete ni cambios del día (skip_effects). */
+    @EventHandler(ignoreCancelled = true)
+    public void onPhantomSpawner(org.bukkit.event.entity.SpawnerSpawnEvent e) {
+        if (isLabyrinth(e.getLocation().getWorld()) && e.getEntity() instanceof org.bukkit.entity.Phantom) {
+            e.getEntity().getPersistentDataContainer().set(new NamespacedKey(plugin, "skip_effects"),
+                    PersistentDataType.BYTE, (byte) 1);
         }
     }
 
@@ -290,6 +319,9 @@ public class LabyrinthManager implements Listener {
         // Manzanas doradas casi siempre y muchas: de 1 stack y medio a 3 y medio (Nacho)
         LOOT.replaceAll(l -> l.item().getType() == Material.GOLDEN_APPLE
                 ? new BeginningManager.Loot(new ItemStack(Material.GOLDEN_APPLE), 95, 96, 224) : l);
+        // Los tótems del laberinto son Tótems del Laberinto (funcionan desde el inventario y valen por todos)
+        LOOT.replaceAll(l -> l.item().getType() == Material.TOTEM_OF_UNDYING
+                ? new BeginningManager.Loot(HM.LuckyDemon.items.HMItems.createLabyrinthTotem(), l.chance(), l.min(), l.max()) : l);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -338,7 +370,8 @@ public class LabyrinthManager implements Listener {
 
     /**
      * Cada 2 s, por jugador fuera del oasis: si hay menos de MOB_CAP mobs a 48 bloques, sale uno en el centro de una
-     * casilla a 2 o 3 casillas de él. Arañas Gigantes 45%, Blazes 20%, Breezes 20%, Armadillos 15%.
+     * casilla a 2 o 3 casillas de él. Arañas Gigantes 70% (antes 45%, Nacho pidió más), Blazes 10%, Breezes 10%,
+     * Armadillos 10%.
      */
     private void spawnMobs() {
         if (world == null) return;
@@ -365,20 +398,20 @@ public class LabyrinthManager implements Listener {
                     cz * 16 + 8 + random.nextInt(5) + 0.5);
             if (!loc.getBlock().isPassable() || !loc.clone().add(0, 1, 0).getBlock().isPassable()
                     || !loc.clone().add(0, -1, 0).getBlock().isSolid()) continue; // no en el canal ni el pozo
-            int roll = kind == Maze.Room.NEST ? 0 : kind == Maze.Room.FORGE ? 50
-                    : kind == Maze.Room.GRAVEYARD ? 45 + random.nextInt(40) : random.nextInt(100);
+            int roll = kind == Maze.Room.NEST ? 0 : kind == Maze.Room.FORGE ? 70
+                    : kind == Maze.Room.GRAVEYARD ? 70 + random.nextInt(20) : random.nextInt(100);
             LivingEntity mob;
             if (kind == Maze.Room.GARDEN) {
                 if (roomAt(loc) != Maze.Room.GARDEN) continue; // los pandas solo salen dentro del jardín
                 Panda panda = world.spawn(loc, Panda.class);
                 dm.makeGiantPanda(panda, GIANT_SPIDER_SCALE);
                 mob = panda;
-            } else if (roll < 45) {
+            } else if (roll < 70) {
                 Spider s = world.spawn(loc, Spider.class);
                 dm.makeGiantSpider(s, GIANT_SPIDER_SCALE);
                 mob = s;
             } else {
-                Class<? extends LivingEntity> type = roll < 65 ? Blaze.class : roll < 85 ? Breeze.class : Armadillo.class;
+                Class<? extends LivingEntity> type = roll < 80 ? Blaze.class : roll < 90 ? Breeze.class : Armadillo.class;
                 mob = world.spawn(loc, type);
                 dm.applyMobEffects(mob);
             }

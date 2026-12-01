@@ -758,8 +758,10 @@ public class DifficultyManager {
      * nunca se llena y saldrían sin parar.
      */
     public void spawnGlowWarden(org.bukkit.Location loc) {
-        // Menos comunes: solo 1 de cada 4 glow squids llega a salir (como Warden)
-        if (random.nextInt(4) == 0 && loc.getNearbyEntitiesByType(org.bukkit.entity.Warden.class, 64).size() < 2) {
+        // Menos comunes: solo 1 de cada 4 glow squids llega a salir (como Warden). DÍA 80: todos, hasta 4 a 64
+        boolean d80 = currentDay >= 80;
+        if ((d80 || random.nextInt(4) == 0)
+                && loc.getNearbyEntitiesByType(org.bukkit.entity.Warden.class, 64).size() < (d80 ? 4 : 2)) {
             applyMobEffects((LivingEntity) loc.getWorld().spawnEntity(loc, EntityType.WARDEN));
         }
     }
@@ -812,6 +814,48 @@ public class DifficultyManager {
         if (entity.getPersistentDataContainer().has(new org.bukkit.NamespacedKey(plugin, "transformed_mob"),
                 org.bukkit.persistence.PersistentDataType.BYTE)) {
             return false;
+        }
+        // DÍA 80: delfines y ajolotes -> bacalaos (de la Muerte, por el 50), loros -> Vexes, tortugas -> Shulkers
+        // Explosivos, golems de aldea -> Wardens de Aldea y 0,7% de los endermans del Overworld -> Permadeath Demon
+        if (currentDay >= 80) {
+            switch (entity.getType()) {
+                case DOLPHIN, AXOLOTL -> {
+                    replaceMob(entity, EntityType.COD);
+                    return true;
+                }
+                case PARROT -> {
+                    replaceMob(entity, EntityType.VEX);
+                    return true;
+                }
+                case TURTLE -> {
+                    replaceMob(entity, EntityType.SHULKER);
+                    return true;
+                }
+                case IRON_GOLEM -> {
+                    // Los que hacen los jugadores (y los del plugin) no
+                    org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason reason = entity.getEntitySpawnReason();
+                    if (reason != org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.BUILD_IRONGOLEM
+                            && reason != org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.CUSTOM) {
+                        LivingEntity warden = replaceMob(entity, EntityType.WARDEN);
+                        warden.getPersistentDataContainer().set(new org.bukkit.NamespacedKey(plugin, "village_warden"),
+                                org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
+                        setSpecialName(warden, "Warden de Aldea", net.kyori.adventure.text.format.NamedTextColor.DARK_AQUA);
+                        return true;
+                    }
+                }
+                case ENDERMAN -> {
+                    // Como mucho 1 a 128 bloques (son dragones que no se van nunca)
+                    if (entity.getWorld().getEnvironment() == org.bukkit.World.Environment.NORMAL
+                            && random.nextInt(1000) < 7 && entity.getLocation()
+                                    .getNearbyEntitiesByType(org.bukkit.entity.EnderDragon.class, 128).isEmpty()) {
+                        spawnLooseDemon(entity.getLocation());
+                        entity.remove();
+                        return true;
+                    }
+                }
+                default -> {
+                }
+            }
         }
         // DÍA 70: hoglins -> Piglin Brutes, glow squids -> Wardens, abejas -> Allays (Explosivos, por el día 30)
         if (currentDay >= 70) {
@@ -1259,13 +1303,7 @@ public class DifficultyManager {
                 return "Ultra Ravager";
             }
             case 2 -> {
-                // Como el original: dragón suelto con nombre y 1350 de vida, sin los ataques del End
-                org.bukkit.entity.EnderDragon demon = w.spawn(loc, org.bukkit.entity.EnderDragon.class);
-                demon.setPhase(org.bukkit.entity.EnderDragon.Phase.LEAVE_PORTAL);
-                demon.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).setBaseValue(1350);
-                demon.setHealth(demon.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue());
-                setSpecialName(demon, "PERMADEATH DEMON", net.kyori.adventure.text.format.NamedTextColor.GOLD);
-                demon.setCustomNameVisible(true);
+                spawnLooseDemon(loc);
                 return "Permadeath Demon";
             }
             case 3 -> {
@@ -1295,6 +1333,16 @@ public class DifficultyManager {
                         : mob.getName();
             }
         }
+    }
+
+    /** Como el original: dragón suelto con nombre y 1350 de vida, sin los ataques del End (Gato Galáctico, día 80). */
+    private void spawnLooseDemon(org.bukkit.Location loc) {
+        org.bukkit.entity.EnderDragon demon = loc.getWorld().spawn(loc, org.bukkit.entity.EnderDragon.class);
+        demon.setPhase(org.bukkit.entity.EnderDragon.Phase.LEAVE_PORTAL);
+        demon.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).setBaseValue(1350);
+        demon.setHealth(demon.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue());
+        setSpecialName(demon, "PERMADEATH DEMON", net.kyori.adventure.text.format.NamedTextColor.GOLD);
+        demon.setCustomNameVisible(true);
     }
 
     /** Cambia un mob por otro del tipo dado en el mismo lugar y le aplica los efectos del día. */

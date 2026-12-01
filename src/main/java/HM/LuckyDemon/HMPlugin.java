@@ -72,17 +72,26 @@ public class HMPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new HM.LuckyDemon.events.Day40CraftListener(), this);
         getServer().getPluginManager().registerEvents(new HM.LuckyDemon.events.Day40MobListener(), this);
         getServer().getPluginManager().registerEvents(new HM.LuckyDemon.events.PermadeathDemonListener(), this);
+        getServer().getPluginManager().registerEvents(new HM.LuckyDemon.events.CelestialLifeListener(), this);
         getServer().getPluginManager().registerEvents(new HM.LuckyDemon.events.Day50Listener(), this);
         getServer().getPluginManager().registerEvents(new HM.LuckyDemon.events.Day60Listener(), this);
         getServer().getPluginManager().registerEvents(new HM.LuckyDemon.events.Day70Listener(), this);
+        getServer().getPluginManager().registerEvents(new HM.LuckyDemon.events.Day80Listener(), this);
         getServer().getPluginManager().registerEvents(new HM.LuckyDemon.utils.TimerBoard(), this);
         getServer().getPluginManager().registerEvents(new HM.LuckyDemon.events.MannequinListener(), this);
+        getServer().getPluginManager().registerEvents(new HM.LuckyDemon.events.ServerListListener(), this);
 
         // DÍA 40+: Modificaciones de loot
         getServer().getPluginManager().registerEvents(new HM.LuckyDemon.events.Day40LootListener(), this);
 
         // Logros propios
         getServer().getPluginManager().registerEvents(new HM.LuckyDemon.events.AchievementListener(), this);
+
+        // Stats de la edicion (plugins/HMPlugin/stats.yml) para los HM Awards
+        getServer().getPluginManager().registerEvents(new HM.LuckyDemon.managers.StatsManager(this), this);
+
+        // Eventos de dificultad (plugins/HMPlugin/events.yml)
+        getServer().getPluginManager().registerEvents(new HM.LuckyDemon.hmevent.EventManager(this), this);
 
         // Resource pack (animacion de corazon perdido)
         resourcePackServer = new HM.LuckyDemon.utils.ResourcePackServer();
@@ -136,6 +145,10 @@ public class HMPlugin extends JavaPlugin {
         WebhookUtils.sendServerStatus("cerrado", true);
 
         MessageUtils.send(this.getServer().getConsoleSender(), "<red>Permadeath desactivado.");
+
+        if (HM.LuckyDemon.managers.StatsManager.get() != null) HM.LuckyDemon.managers.StatsManager.get().saveAll();
+
+        if (HM.LuckyDemon.hmevent.EventManager.get() != null) HM.LuckyDemon.hmevent.EventManager.get().save();
 
         // Desactivar scoreboard
         ScoreboardManager.getInstance().disable();

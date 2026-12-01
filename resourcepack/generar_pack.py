@@ -211,12 +211,25 @@ def pale(img):
     return out
 
 
+def celestial(img):
+    """Version celeste (vida celestial del Permadeath Demon): el rojo pasa a azul cielo, el blanco queda blanco."""
+    out = img.copy()
+    px = out.load()
+    for y in range(H):
+        for x in range(W):
+            r, g, b, a = px[x, y]
+            if a:
+                px[x, y] = (b, int(r * 0.85 + g * 0.15), r, a)
+    return out
+
+
 # Tragamonedas de eventos (EventSlot): se dibuja en el texto de una barra de jefe blanca (arriba, donde va el tab)
 # 1 pixel = 1 unidad de la GUI. Caracteres: E100-E102 marco (luces A, luces B, todo encendido), E103 "?",
 # E104... cabezas en el orden de SLOT_HEADS (debe coincidir con EventSlot.PLAYER_EVENTS)
 SLOT_HEADS = ["Palgato", "Pelaoordinario", "Eledimins"]
 SLOT_FIRST = 0xE100
 SLOT_W, SLOT_H, SLOT_SYM = 100, 36, 24
+SLOT_SCALE = 4 / 3  # tamano en pantalla (Nacho la pidio un poco mas grande; antes 1)
 SLOT_WINDOWS = (4, 36, 68)  # x de cada ventana de 28x28 (y = 4); el simbolo va 2 pixeles adentro
 QUESTION = ["..XXXX..", ".XX..XX.", ".....XX.", "....XX..", "...XX...", "...XX...", "........", "...XX..."]
 
@@ -269,15 +282,23 @@ def add_slot(files, tex):
     images = [slot_panel("a"), slot_panel("b"), slot_panel("all"), slot_question()]
     images += [slot_head(tex / "cabezas" / f"{n}.png") for n in SLOT_HEADS]
     providers = []
+    k = SLOT_SCALE
     for i, img in enumerate(images):
         buf = BytesIO()
-        img.save(buf, "PNG")
+        # Al doble de resolucion: con la escala 4/3 cada pixel del dibujo mide 4 pixeles con GUI 3 (nitido)
+        img.resize((img.width * 2, img.height * 2), Image.NEAREST).save(buf, "PNG")
         files[f"assets/{NAMESPACE}/textures/font/slot_{i:02d}.png"] = buf.getvalue()
-        # El texto de la barra empieza en y=3 de la pantalla: ascent 7 deja el marco desde ahi y los simbolos 6 mas abajo
+        # El texto de la barra empieza en y=3 de la pantalla: ascent 7 deja el marco desde ahi y los simbolos 6*k mas abajo
         providers.append({"type": "bitmap", "file": f"{NAMESPACE}:font/slot_{i:02d}.png",
-                          "ascent": 7 if i < 3 else 1, "height": img.height, "chars": [chr(SLOT_FIRST + i)]})
-    # Espacios para volver al inicio del marco y saltar entre ventanas (avance de un bitmap = ancho + 1)
-    providers.append({"type": "space", "advances": {"": -(SLOT_W + 1), "": 6, "": 7}})
+                          "ascent": 7 if i < 3 else round(7 - 6 * k), "height": round(img.height * k),
+                          "chars": [chr(SLOT_FIRST + i)]})
+    # Espacios para volver al inicio del marco y saltar entre ventanas. Avance de un bitmap en Minecraft:
+    # int(0.5 + ancho * escala) + 1, en unidades de GUI
+    panel = int(0.5 + SLOT_W * k) + 1
+    sym = int(0.5 + SLOT_SYM * k) + 1
+    edge = (SLOT_WINDOWS[0] + 2) * k
+    gap = (SLOT_WINDOWS[1] - SLOT_WINDOWS[0]) * k - sym
+    providers.append({"type": "space", "advances": {"": -panel, "": edge, "": gap}})
     files[f"assets/{NAMESPACE}/font/slot.json"] = json.dumps({"providers": providers}, indent=2).encode()
     # La barra blanca queda invisible (solo la usa la tragamonedas; ni el plugin ni el juego usan blanca)
     buf = BytesIO()
@@ -409,6 +430,25 @@ def build_pack(frames, out_zip):
     # Espacios de 1 a 4 unidades: mueven la cabeza del titulo de muerte cuando recibe el golpe (DeathTitle.java)
     put(f"assets/{NAMESPACE}/font/shift.json",
         {"providers": [{"type": "space", "advances": {chr(0xE200 + i): i + 1 for i in range(4)}}]})
+    # Recordatorio de eventos arriba a la izquierda (EventManager.reminder): espacios de -1 a -256 para volver al
+    # inicio de cada linea y el shader de texto que lo mueve y lo desvanece
+    put(f"assets/{NAMESPACE}/font/back.json",
+        {"providers": [{"type": "space", "advances": {chr(0xE400 + i): -(1 << i) for i in range(9)}}]})
+    put("assets/minecraft/shaders/core/text.vsh", (Path(__file__).parent / "shaders" / "text.vsh").read_bytes())
+    # Fondo y lineas rojas del recordatorio (fuente hmplugin:reminder): bloque blanco de 9x10, linea de arriba y de
+    # abajo (el shader los tine), -1 para pegar los bloques y +2 de margen antes del texto
+    for i, rows in enumerate([range(10), [0], [9]]):
+        img = Image.new("RGBA", (9, 10), (0, 0, 0, 0))
+        for y in rows:
+            for x in range(9):
+                img.putpixel((x, y), (255, 255, 255, 255))
+        buf = BytesIO()
+        img.save(buf, "PNG")
+        put(f"assets/{NAMESPACE}/textures/font/reminder_{i}.png", buf.getvalue())
+    put(f"assets/{NAMESPACE}/font/reminder.json", {"providers": [
+        *[{"type": "bitmap", "file": f"{NAMESPACE}:font/reminder_{i}.png", "ascent": 8, "height": 10,
+           "chars": [chr(0xE500 + i)]} for i in range(3)],
+        {"type": "space", "advances": {chr(0xE503): -1, chr(0xE504): 2}}]})
 
     for i, img in enumerate(frames):
         name = f"heart_{i:02d}.png"
@@ -450,10 +490,13 @@ if __name__ == "__main__":
     pale_frames = [pale(f) for f in make_frames(branches=True, shake=True)]
     assert len(pale_frames) == 26, len(pale_frames)
     # - normales, - palidos (ultima vida); HeartAnimation depende de este orden
-    sha1 = build_pack(frames + pale_frames, here.parent / "src" / "main" / "resources" / "HMPack.zip")
-    print(f"frames={len(frames)}+{len(pale_frames)} sha1={sha1}")
+    # - celestes (vida celestial, HeartAnimation.CELESTIAL)
+    celestial_frames = [celestial(f) for f in frames]
+    sha1 = build_pack(frames + pale_frames + celestial_frames, here.parent / "src" / "main" / "resources" / "HMPack.zip")
+    print(f"frames={len(frames)}+{len(pale_frames)}+{len(celestial_frames)} sha1={sha1}")
     if len(sys.argv) > 1:
         out = Path(sys.argv[1])
         build_preview(frames, [100] * 20, out / "preview.gif")
         # Ultima vida: los 3 fotogramas de grieta (10-12) duran 12 ticks en vez de 2, como en HeartAnimation
         build_preview(pale_frames, [600 if 10 <= i <= 12 else 100 for i in range(26)], out / "preview_ultima.gif")
+        build_preview(celestial_frames, [100] * 20, out / "preview_celestial.gif")

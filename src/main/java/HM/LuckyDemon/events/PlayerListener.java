@@ -83,10 +83,43 @@ public class PlayerListener implements Listener {
         // Si se desconecto durante los 5 s de espectador tras morir, el paso a supervivencia nunca se aplico
         if (p.getPersistentDataContainer().has(pendingRevive())
                 && HM.LuckyDemon.managers.LivesManager.getInstance().getLives(p) > 0) {
-            p.getPersistentDataContainer().remove(pendingRevive());
-            p.setGameMode(GameMode.SURVIVAL);
-            p.setHealth(p.getAttribute(Attribute.MAX_HEALTH).getValue());
+            if (HM.LuckyDemon.hmevent.EventManager.holdsDead()) {
+                heldByEvent.putIfAbsent(p.getUniqueId(), Bukkit.getWorlds().get(0).getSpawnLocation());
+                p.setGameMode(GameMode.SPECTATOR);
+                MessageUtils.send(p, "<red>Hay un evento de dificultad en curso: volverás al juego cuando termine.");
+            } else revive(p);
         }
+    }
+
+    // Muertos durante un evento de dificultad: esperan en espectador hasta que acabe, asi el mismo evento no mata
+    // varias veces a la misma persona. Se guarda donde reaparecieron (si no, volverian donde volaron en espectador).
+    private static final java.util.Map<UUID, Location> heldByEvent = new java.util.HashMap<>();
+
+    /** EventManager lo llama cada segundo cuando ya no hay evento: devuelve al juego a los que esperaban. */
+    public static void releaseEventDead() {
+        if (heldByEvent.isEmpty()) return;
+        for (UUID id : List.copyOf(heldByEvent.keySet())) {
+            Player p = Bukkit.getPlayer(id);
+            if (p == null) continue; // al entrar, onJoin
+            if (p.getPersistentDataContainer().has(pendingRevive())
+                    && HM.LuckyDemon.managers.LivesManager.getInstance().getLives(p) > 0) revive(p);
+            else heldByEvent.remove(id);
+        }
+    }
+
+    private static void revive(Player player) {
+        HM.LuckyDemon.managers.LivesManager lm = HM.LuckyDemon.managers.LivesManager.getInstance();
+        int lives = lm.getLives(player);
+        player.getPersistentDataContainer().remove(pendingRevive());
+        Location back = heldByEvent.remove(player.getUniqueId());
+        if (back != null) player.teleport(back);
+        player.setGameMode(GameMode.SURVIVAL);
+        // Vida maxima real (el dia 40 son 12, con 20 fijo saltaba excepcion y no salia la animacion)
+        player.setHealth(player.getAttribute(Attribute.MAX_HEALTH).getValue());
+        player.setFoodLevel(20);
+        player.setSaturation(20.0f);
+        HM.LuckyDemon.utils.HeartAnimation.play(player, lives, lm.getMaxLives());
+        MessageUtils.send(player, "<green>¡Has regresado al juego! <gray>Te quedan <yellow>" + lives + " vidas<gray>.");
     }
 
     // Inactividad: 1 vida menos por cada 7 dias seguidos sin entrar (se avisa en onJoin)
@@ -847,7 +880,7 @@ public class PlayerListener implements Listener {
         }
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true) // vida celestial (CelestialLifeListener) cancela la muerte
     public void onDeath(PlayerDeathEvent e) {
         Player player = e.getEntity();
         String victim = player.getName();
@@ -954,7 +987,7 @@ public class PlayerListener implements Listener {
                 customMessage != null ? customMessage : "");
 
         // Titulo en la pantalla de TODOS: cabeza del jugador recibiendo un golpe
-        HM.LuckyDemon.utils.DeathTitle.play(player, remainingLives <= 0);
+        HM.LuckyDemon.utils.DeathTitle.play(player, remainingLives <= 0 ? "<red><bold>¡Permadeath!" : "<red><bold>Una vida menos");
 
         player.getWorld().strikeLightningEffect(player.getLocation());
         player.getWorld().playSound(player.getLocation(), Sound.ENTITY_WITHER_SPAWN, 1.0f, 1.0f);
@@ -965,7 +998,9 @@ public class PlayerListener implements Listener {
         int addedSeconds = HMPlugin.getInstance().getDifficultyManager().getStormSecondsForCurrentDay();
         int addedTicks = addedSeconds * 20;
 
-        if (world.hasStorm()) {
+        if (GameManager.getInstance().getDay() >= 80) {
+            // DÍA 80: el Death Train ya es para siempre (Day80Listener), no se alarga
+        } else if (world.hasStorm()) {
             int currentDuration = world.getWeatherDuration();
             world.setWeatherDuration(currentDuration + addedTicks);
             world.setThunderDuration(currentDuration + addedTicks); // Extender también los rayos
@@ -982,6 +1017,7 @@ public class PlayerListener implements Listener {
         HMPlugin.getInstance().getBeginningManager().startDeathTrain();
 
         Bukkit.getScheduler().runTaskLater(HMPlugin.getInstance(), () -> {
+            Location respawnAt = player.getLocation(); // ya reaparecio (respawn al tick 1)
             player.setGameMode(GameMode.SPECTATOR);
 
             // Sonido de muerte personalizado para TODOS los jugadores (caballo esqueleto +
@@ -996,17 +1032,13 @@ public class PlayerListener implements Listener {
 
                 Bukkit.getScheduler().runTaskLater(HMPlugin.getInstance(), () -> {
                     if (!player.isOnline()) return; // onJoin lo devuelve a supervivencia al volver
-                    player.getPersistentDataContainer().remove(pendingRevive());
-                    player.setGameMode(GameMode.SURVIVAL);
-                    // Vida maxima real (el dia 40 son 12, con 20 fijo saltaba excepcion y no salia la animacion)
-                    player.setHealth(player.getAttribute(Attribute.MAX_HEALTH).getValue());
-                    player.setFoodLevel(20);
-                    player.setSaturation(20.0f);
-
-                    HM.LuckyDemon.utils.HeartAnimation.play(player, remainingLives, livesManager.getMaxLives());
-
-                    MessageUtils.send(player, "<green>¡Has regresado al juego! <gray>Te quedan <yellow>"
-                            + remainingLives + " vidas<gray>.");
+                    if (HM.LuckyDemon.hmevent.EventManager.holdsDead()) {
+                        heldByEvent.put(player.getUniqueId(), respawnAt);
+                        MessageUtils.send(player, "<red>Moriste durante un evento de dificultad: volverás al juego "
+                                + "cuando termine.");
+                        return;
+                    }
+                    revive(player);
                 }, 100L);
             } else {
                 MessageUtils.send(player, "<dark_red><bold>¡TE HAS QUEDADO SIN VIDAS!");
@@ -1105,6 +1137,14 @@ public class PlayerListener implements Listener {
         setHealthModifier(attribute, HYPER_APPLE_UUID, "hmplugin.hyper_apple", 4.0, hyperEaten(p) >= 1);
         setHealthModifier(attribute, HYPER_APPLE_2_UUID, "hmplugin.hyper_apple_2", 4.0, hyperEaten(p) >= 2);
         setHealthModifier(attribute, HYPER_APPLE_3_UUID, "hmplugin.hyper_apple_3", 4.0, hyperEaten(p) >= 3);
+        // DÍA 80: -1 corazón por cada golpe de fuego amigo de los últimos 10 min (sin bajar de 1 corazón)
+        NamespacedKey friendlyKey = new NamespacedKey(HMPlugin.getInstance(), "friendly_hits");
+        attribute.removeModifier(friendlyKey);
+        double friendly = Math.min(Day80Listener.friendlyHits(p) * 2.0, attribute.getValue() - 2.0);
+        if (friendly > 0) {
+            attribute.addModifier(new org.bukkit.attribute.AttributeModifier(friendlyKey, -friendly,
+                    org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER, org.bukkit.inventory.EquipmentSlotGroup.ANY));
+        }
         if (!p.isDead() && p.getHealth() > attribute.getValue()) {
             p.setHealth(attribute.getValue());
         }

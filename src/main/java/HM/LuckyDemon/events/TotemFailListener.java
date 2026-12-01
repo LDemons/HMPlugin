@@ -32,11 +32,6 @@ public class TotemFailListener implements Listener {
     public void onTotemUse(EntityResurrectEvent e) {
         int currentDay = GameManager.getInstance().getDay();
 
-        // Solo aplicar desde día 30
-        if (currentDay < 30) {
-            return;
-        }
-
         // Solo para jugadores
         if (!(e.getEntity() instanceof Player)) {
             return;
@@ -45,14 +40,32 @@ public class TotemFailListener implements Listener {
         Player player = (Player) e.getEntity();
         PlayerInventory inv = player.getInventory();
 
-        // Mano con el totem que usa el juego (null si no hay totem)
+        // Mano con el totem que usa el juego (null si no hay totem: el evento llega cancelado)
         EquipmentSlot hand = e.getHand();
+        boolean labyrinthTotem;
         if (hand == null) {
+            // Tótem del Laberinto: salva desde el inventario. Des-cancelado sin item, Paper aplica el tótem por defecto
+            int slot = labyrinthTotemSlot(inv);
+            if (slot < 0) {
+                return;
+            }
+            ItemStack totem = inv.getItem(slot);
+            totem.setAmount(totem.getAmount() - 1);
+            inv.setItem(slot, totem);
+            e.setCancelled(false);
+            labyrinthTotem = true;
+        } else {
+            labyrinthTotem = HM.LuckyDemon.items.HMItems.isItem(inv.getItem(hand), "labyrinth_totem");
+        }
+
+        // Solo aplicar desde día 30
+        if (currentDay < 30) {
+            HM.LuckyDemon.managers.StatsManager.get().totem(player, false);
             return;
         }
 
-        // DÍA 40+: se gastan 2 tótems, DÍA 60+: 3
-        int needed = currentDay >= 60 ? 3 : currentDay >= 40 ? 2 : 1;
+        // DÍA 40+: se gastan 2 tótems, DÍA 60+: 3. El Tótem del Laberinto vale por todos
+        int needed = labyrinthTotem ? 1 : currentDay >= 60 ? 3 : currentDay >= 40 ? 2 : 1;
         for (int i = 1; i < needed; i++) {
             if (!removeSecondTotem(inv, hand)) {
                 MessageUtils.send(player, "<gray>Solo tenías <yellow>" + i + " tótem(s) <gray>(Se requieren " + needed
@@ -62,9 +75,10 @@ public class TotemFailListener implements Listener {
         }
 
         // Medalla de Superviviente: nunca falla (como el original)
-        if (HM.LuckyDemon.items.HMItems.isItem(inv.getItem(hand), "survivor_medal")) {
+        if (hand != null && HM.LuckyDemon.items.HMItems.isItem(inv.getItem(hand), "survivor_medal")) {
             Bukkit.broadcast(MessageUtils.format("<gray>¡El jugador <white>" + player.getName()
                     + "<gray> ha usado su <gold>Medalla de Superviviente<gray>!"));
+            HM.LuckyDemon.managers.StatsManager.get().totem(player, false);
             return;
         }
 
@@ -73,11 +87,15 @@ public class TotemFailListener implements Listener {
         int roll = random.nextInt(100) + 1; // 1-100
         boolean failed = roll <= failChance;
 
+        HM.LuckyDemon.managers.StatsManager.get().totem(player, failed);
         if (failed) {
             // CANCELAR la resurrección
             e.setCancelled(true);
             // Cancelada, el juego no gasta el totem de la mano: se quita aqui para que el fallo cueste
-            inv.setItem(hand, null);
+            // (el del inventario ya se gastó arriba)
+            if (hand != null) {
+                inv.setItem(hand, null);
+            }
 
             // Determinar cantidad de tótems consumidos
             String totemCount = needed > 1 ? needed + " tótems" : "un tótem";
@@ -126,6 +144,15 @@ public class TotemFailListener implements Listener {
         }
     }
 
+    private static int labyrinthTotemSlot(PlayerInventory inv) {
+        for (int i = 0; i < 36; i++) {
+            if (HM.LuckyDemon.items.HMItems.isItem(inv.getItem(i), "labyrinth_totem")) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
     /**
      * Quita un segundo totem: del inventario (sin contar el que se esta usando) o de la otra mano.
      */
@@ -134,7 +161,8 @@ public class TotemFailListener implements Listener {
         for (int i = 0; i < 36; i++) {
             ItemStack item = inv.getItem(i);
             if (i != usedSlot && item != null && item.getType() == Material.TOTEM_OF_UNDYING
-                    && !HM.LuckyDemon.items.HMItems.isItem(item, "survivor_medal")) { // las medallas no se gastan de relleno
+                    && !HM.LuckyDemon.items.HMItems.isItem(item, "survivor_medal")
+                    && !HM.LuckyDemon.items.HMItems.isItem(item, "labyrinth_totem")) { // medallas y tótems del laberinto no se gastan de relleno
                 item.setAmount(item.getAmount() - 1);
                 inv.setItem(i, item); // se vuelve a poner por si getItem devuelve una copia
                 return true;

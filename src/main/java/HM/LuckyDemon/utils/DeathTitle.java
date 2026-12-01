@@ -31,12 +31,12 @@ public final class DeathTitle {
     private DeathTitle() {
     }
 
-    public static void play(Player victim, boolean permadeath) {
+    public static void play(Player victim, String title) {
         // Sin texturas (offline-mode sin plugin de skins) solo el nombre: el cliente busca la skin en Mojang
         ObjectContents head = victim.getPlayerProfile().hasTextures()
                 ? ObjectContents.playerHead(victim)
                 : ObjectContents.playerHead(victim.getName());
-        Component text = MessageUtils.format(permadeath ? "<red><bold>¡Permadeath!" : "<red><bold>Una vida menos");
+        Component text = MessageUtils.format(title);
         Component subtitle = MessageUtils.format("<gray>" + victim.getName() + " ha muerto");
 
         new BukkitRunnable() {

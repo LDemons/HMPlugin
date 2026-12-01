@@ -117,6 +117,7 @@ public class Day60Listener implements Listener {
             case "life_orb" -> isLifeOrbEventRunning() && enough(recipe, matrix);
             // DÍA 70: la Hyper solo con manzanas y Plan B Potions; la de bloques de oro deja de servir
             case "hyper_gap_70" -> day() >= 70 && enough(recipe, matrix);
+            case "eternal_apple" -> day() >= 80 && enough(recipe, matrix);
             default -> day() < 70 && enough(recipe, matrix); // hyper_gap desde el 50
         };
         if (!ok) {
@@ -173,7 +174,8 @@ public class Day60Listener implements Listener {
     private static String recipeKey(org.bukkit.inventory.Recipe recipe) {
         if (recipe instanceof org.bukkit.Keyed keyed) {
             String key = keyed.getKey().getKey();
-            if (key.equals("beginning_relic") || key.equals("life_orb") || key.equals("hyper_gap_70")) return key;
+            if (key.equals("beginning_relic") || key.equals("life_orb") || key.equals("hyper_gap_70")
+                    || key.equals("eternal_apple")) return key;
             // DÍA 50: la Hyper Golden Apple + pide 8 bloques de oro por casilla (antes, 1)
             if (key.equals("hyper_gap") && GameManager.getInstance().getDay() >= 50) return key;
         }
@@ -187,6 +189,7 @@ public class Day60Listener implements Listener {
     private static int cost(String recipe, ItemStack item) {
         if (item == null || item.getType().isAir()) return 0;
         if (recipe.equals("hyper_gap_70")) return item.getType() == Material.GOLDEN_APPLE ? 64 : 1;
+        if (recipe.equals("eternal_apple")) return item.getType() == Material.TOTEM_OF_UNDYING ? 1 : 64;
         return switch (item.getType()) {
             case DIAMOND_BLOCK -> 32;
             case GOLD_BLOCK -> 8;

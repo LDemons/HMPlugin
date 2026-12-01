@@ -125,6 +125,10 @@ public class Day40MobListener implements Listener {
             // DÍA 70: pisar magma o tocar un Sulfur Cube (lleva magma) da Wither IV
             if (GameManager.getInstance().getDay() >= 70 && e.getEntity() instanceof LivingEntity living) {
                 living.addPotionEffect(new PotionEffect(PotionEffectType.WITHER, 20 * 5, 3));
+                // DÍA 80: además prende fuego
+                if (GameManager.getInstance().getDay() >= 80) {
+                    living.setFireTicks(Math.max(living.getFireTicks(), 100));
+                }
             }
         }
     }

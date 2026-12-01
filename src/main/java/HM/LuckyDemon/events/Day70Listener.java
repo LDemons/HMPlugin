@@ -50,7 +50,10 @@ public class Day70Listener implements Listener {
     public static final int TNT_EVERY = 30 * 60;
     public static final int ANVIL_EVERY = 10 * 60;
     public static final int XP_EVERY = 30 * 60;
-    public static final int AFK_AFTER = 5 * 60;
+    /** Segundos quieto antes del daño por AFK: 5 min, 1 min desde el día 80. */
+    public static int afkAfter() {
+        return day() >= 80 ? 60 : 5 * 60;
+    }
     private static final float BLAST_POWER = 3f; // como un creeper normal (Nacho)
 
     private static final Map<UUID, Location> lastPos = new HashMap<>();
@@ -149,6 +152,7 @@ public class Day70Listener implements Listener {
             // Day40MobListener.onMagmaDamage no se entera)
             if (p.getLocation().subtract(0, 0.1, 0).getBlock().getType() == Material.MAGMA_BLOCK) {
                 p.addPotionEffect(new PotionEffect(PotionEffectType.WITHER, 20 * 5, 3));
+                if (day() >= 80) p.setFireTicks(Math.max(p.getFireTicks(), 100)); // DÍA 80: el magma prende fuego
             }
 
             // Días impares: la barra se invierte (1 <-> 9) una vez al empezar el día
@@ -179,8 +183,8 @@ public class Day70Listener implements Listener {
                 && before.getYaw() == now.getYaw() && before.getPitch() == now.getPitch();
         int secs = still ? idle.getOrDefault(p.getUniqueId(), 0) + 1 : 0;
         idle.put(p.getUniqueId(), secs);
-        // 5 min quieto: se ahoga como bajo el agua (1 corazón por segundo) hasta que se mueva
-        if (secs >= AFK_AFTER && playing(p)) {
+        // 5 min (1 desde el 80) quieto: se ahoga como bajo el agua (1 corazón por segundo) hasta que se mueva
+        if (secs >= afkAfter() && playing(p)) {
             p.damage(2.0, DamageSource.builder(DamageType.DROWN).build());
         }
     }
@@ -297,7 +301,7 @@ public class Day70Listener implements Listener {
     /** Empieza la lluvia de slimes (60 s). También la usa /hm slimes para probarla. */
     public static void startSlimeRain() {
         slimeRain = 60;
-        Bukkit.broadcast(MessageUtils.format("<green><bold>¡Lluvia de Slimes!</bold> <dark_green>Miren al cielo..."));
+        Bukkit.getServer().sendActionBar(MessageUtils.format("<green><bold>¡Lluvia de Slimes!</bold> <dark_green>Miren al cielo..."));
     }
 
     // ========== EVENTOS ==========
@@ -308,7 +312,7 @@ public class Day70Listener implements Listener {
         idle.remove(e.getPlayer().getUniqueId());
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onDeath(PlayerDeathEvent e) {
         burning.remove(e.getPlayer().getUniqueId());
         e.getPlayer().getPersistentDataContainer().remove(key("nightmare_return"));
@@ -426,17 +430,21 @@ public class Day70Listener implements Listener {
 
     // ========== PESADILLA ==========
 
-    /** Al intentar dormir, 1% de pesadilla: 10 s en el Nether y vuelve donde estaba. Devuelve true si pasó. */
+    /** Al intentar dormir, 1% de pesadilla: 10 s en el Nether (The Beginning desde el 80) y vuelve donde estaba. Devuelve true si pasó. */
     public static boolean nightmare(Player p) {
         if (day() < 70 || random().nextInt(100) >= 1) return false;
         World nether = Bukkit.getWorlds().stream().filter(w -> w.getEnvironment() == World.Environment.NETHER)
                 .findFirst().orElse(null);
         if (nether == null) return false;
         Location back = p.getLocation();
+        HM.LuckyDemon.managers.StatsManager.get().nightmare(p);
         p.getPersistentDataContainer().set(key("nightmare_return"), PersistentDataType.STRING,
                 back.getWorld().getName() + ";" + back.getX() + ";" + back.getY() + ";" + back.getZ() + ";"
                         + back.getYaw() + ";" + back.getPitch());
-        Location dest = safeNether(nether, back.getBlockX() / 8, back.getBlockZ() / 8);
+        // DÍA 80: la pesadilla lleva a The Beginning (a su portal de llegada), si ya existe
+        World beginning = HMPlugin.getInstance().getBeginningManager().getWorld();
+        Location dest = day() >= 80 && beginning != null ? beginning.getSpawnLocation().add(0.5, 0, 0.5)
+                : safeNether(nether, back.getBlockX() / 8, back.getBlockZ() / 8);
         Bukkit.getScheduler().runTask(HMPlugin.getInstance(), () -> {
             p.teleport(dest);
             p.showTitle(net.kyori.adventure.title.Title.title(MessageUtils.format("<dark_red><bold>Pesadilla"),

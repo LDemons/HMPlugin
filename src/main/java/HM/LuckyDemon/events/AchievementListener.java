@@ -150,7 +150,7 @@ public class AchievementListener implements Listener {
         if (times.size() >= 3) grant(p, "duro_como_la_piedra");
     }
 
-    @EventHandler(priority = EventPriority.MONITOR)
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDeath(PlayerDeathEvent e) {
         Player p = e.getPlayer();
         explosions.remove(p.getUniqueId());

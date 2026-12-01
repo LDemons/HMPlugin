@@ -63,7 +63,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                     "<yellow>/hm slimes <white>- Empieza una lluvia de slimes <gray>(Dia 70+, Solo OP)");
             MessageUtils.send(player, "<yellow>/hm modulo <white>- Crea un Modulo de la Muerte <gray>(Solo OP)");
             MessageUtils.send(player,
-                    "<yellow>/hm evento <white>- Lanza un evento de dificultad al azar <gray>(Solo OP)");
+                    "<yellow>/hm evento [id|parar] <white>- Lanza un evento de dificultad (al azar o ese) o acaba los activos <gray>(Solo OP)");
             return true;
         }
 
@@ -72,9 +72,13 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                 MessageUtils.send(player, "<red>No tienes permisos.");
                 return true;
             }
-            if (!HM.LuckyDemon.utils.EventSlot.spin()) {
-                MessageUtils.send(player, "<red>Ya hay un evento de dificultad girando.");
+            HM.LuckyDemon.hmevent.EventManager events = HM.LuckyDemon.hmevent.EventManager.get();
+            if (args.length > 1 && args[1].equalsIgnoreCase("parar")) {
+                events.cancelAll();
+                return true;
             }
+            String error = events.launchManual(args.length > 1 ? args[1] : null);
+            if (error != null) MessageUtils.send(player, "<red>" + error);
             return true;
         }
 
@@ -201,6 +205,17 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
+        // Guarda ya las stats de la edicion (si no, se guardan cada 5 min)
+        if (args[0].equalsIgnoreCase("stats")) {
+            if (!player.isOp()) {
+                MessageUtils.send(player, "<red>No tienes permisos.");
+                return true;
+            }
+            HM.LuckyDemon.managers.StatsManager.get().saveAll();
+            MessageUtils.send(player, "<green>Stats guardadas en plugins/HMPlugin/stats.yml");
+            return true;
+        }
+
         // Medallas de Superviviente para repartir: por defecto una por jugador conectado con vidas
         if (args[0].equalsIgnoreCase("medallas")) {
             if (!player.isOp()) {
@@ -236,6 +251,8 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             player.getInventory().addItem(HMItems.createBeginningRelic());
             player.getInventory().addItem(HMItems.createInfernalNetherite().asQuantity(8));
             player.getInventory().addItem(HMItems.createEnchantedTnt().asQuantity(8)); // para probar la Antibombas
+            player.getInventory().addItem(HMItems.createLabyrinthTotem(), HMItems.createLabyrinthTotem());
+            player.getInventory().addItem(HMItems.createEternalApple());
 
             MessageUtils.send(player, "<green>¡Ítems entregados! Revisa tu inventario.");
             return true;
@@ -660,7 +677,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             // Sugerir subcomandos principales
             List<String> subcommands = Arrays.asList("day", "items", "awake", "mensaje", "lives", "resetlives",
                     "addlife", "reducestorm", "resetdifficulty", "resethealth", "netheriteArmor", "finalmsg",
-                    "beginning", "labyrinth", "evento", "infernal", "manzanas", "medallas", "timers", "slimes", "modulo");
+                    "beginning", "labyrinth", "evento", "infernal", "manzanas", "medallas", "timers", "slimes", "modulo", "stats");
             return subcommands.stream()
                     .filter(sub -> sub.toLowerCase().startsWith(args[0].toLowerCase()))
                     .collect(Collectors.toList());
@@ -668,6 +685,11 @@ public class MainCommand implements CommandExecutor, TabCompleter {
 
         if (args.length == 2) {
             String subcommand = args[0].toLowerCase();
+            if (subcommand.equals("evento")) {
+                List<String> ids = new ArrayList<>(HM.LuckyDemon.hmevent.EventManager.get().ids());
+                ids.add("parar");
+                return ids.stream().filter(s -> s.startsWith(args[1].toLowerCase())).collect(Collectors.toList());
+            }
             if (subcommand.equals("timers")) {
                 return Arrays.asList("on", "off").stream().filter(s -> s.startsWith(args[1].toLowerCase()))
                         .collect(Collectors.toList());

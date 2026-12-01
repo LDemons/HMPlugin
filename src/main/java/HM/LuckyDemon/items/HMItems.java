@@ -116,6 +116,40 @@ public class HMItems {
     }
 
     /**
+     * Tótem del Laberinto (barriles de The Labyrinth): salva aunque esté en el inventario y se gasta solo él, no los
+     * 2-3 de los días 40/60 (TotemFailListener). Puede fallar como cualquier tótem.
+     */
+    public static ItemStack createLabyrinthTotem() {
+        ItemStack item = new ItemBuilder(Material.TOTEM_OF_UNDYING)
+                .name("<green>Tótem del Laberinto")
+                .lore("<gray>Te salva aunque no lo tengas en la mano.", "<gray>Se gasta solo él.")
+                .pdc("permadeath_item", "labyrinth_totem")
+                .build();
+        item.editMeta(meta -> meta.setEnchantmentGlintOverride(true));
+        return item;
+    }
+
+    /**
+     * Manzana Eterna (día 80): manzana dorada que no se gasta al comerla (Day80Listener), con 1 min de cooldown
+     * propio (no bloquea las manzanas normales).
+     */
+    public static ItemStack createEternalApple() {
+        ItemStack item = new ItemBuilder(Material.GOLDEN_APPLE)
+                .name("<gold>Manzana Eterna")
+                .lore("<gray>No se gasta al comerla.", "<gray>Se puede volver a comer cada 1 minuto.")
+                .pdc("permadeath_item", "eternal_apple")
+                .build();
+        item.editMeta(meta -> {
+            meta.setEnchantmentGlintOverride(true);
+            org.bukkit.inventory.meta.components.UseCooldownComponent cooldown = meta.getUseCooldown();
+            cooldown.setCooldownSeconds(60f);
+            cooldown.setCooldownGroup(new org.bukkit.NamespacedKey(HM.LuckyDemon.HMPlugin.getInstance(), "eternal_apple"));
+            meta.setUseCooldown(cooldown);
+        });
+        return item;
+    }
+
+    /**
      * Antibombas (día 70): llevándola encima no explota la TNT de cada 30 min. Estrella de fuegos artificiales con
      * el modelo de la TNT: no se puede poner como bloque.
      */
@@ -158,7 +192,7 @@ public class HMItems {
             String id = pdc.get(idKey, org.bukkit.persistence.PersistentDataType.STRING);
             // La TNT Encantada usa la textura normal de la TNT: no tiene modelo propio en el pack. Antes se le ponía
             // hmplugin:enchanted_tnt y se veía sin textura; a esas se les quita
-            if ("enchanted_tnt".equals(id) || "plan_b".equals(id) || "legendary_shield".equals(id) || "survivor_medal".equals(id)) { // la Plan B tampoco tiene modelo propio
+            if ("enchanted_tnt".equals(id) || "plan_b".equals(id) || "legendary_shield".equals(id) || "survivor_medal".equals(id) || "labyrinth_totem".equals(id) || "eternal_apple".equals(id)) { // la Plan B tampoco tiene modelo propio
                 if (item.getItemMeta().hasItemModel()) {
                     item.editMeta(meta -> meta.setItemModel(null));
                     inv.setItem(i, item);

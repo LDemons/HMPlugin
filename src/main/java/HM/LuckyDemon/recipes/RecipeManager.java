@@ -118,6 +118,16 @@ public class RecipeManager {
                                 'P', new org.bukkit.inventory.RecipeChoice.ExactChoice(HMItems.createPlanBPotion()),
                                 'A', Material.GOLDEN_APPLE);
 
+                // DÍA 80: Manzana Eterna = 1 stack de manzanas doradas, 4 stacks de hielo y 4 Tótems del Laberinto
+                // (Day60Listener la hace a mano y la bloquea antes del 80)
+                registerShaped("eternal_apple", HMItems.createEternalApple(),
+                                "TIT",
+                                "IAI",
+                                "TIT",
+                                'T', new org.bukkit.inventory.RecipeChoice.ExactChoice(HMItems.createLabyrinthTotem()),
+                                'I', Material.ICE,
+                                'A', Material.GOLDEN_APPLE);
+
                 // Super Golden Apple (Lingotes de oro + Manzana dorada)
                 registerShaped("super_gap", HMItems.createSuperGoldenApple(),
                                 "GGG",

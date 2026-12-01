@@ -44,7 +44,7 @@ public class StormTask extends BukkitRunnable {
             Component actionBar = MessageUtils.format(
                     "<gradient:red:gold><bold>PERMADEATH</gradient> <gray>» <yellow>Día " + currentDay +
                             " <gray>| <gradient:aqua:blue>⛈ DEATH TRAIN: <white>"
-                            + MessageUtils.formatTime(secondsLeft));
+                            + (currentDay >= 80 ? "para siempre" : MessageUtils.formatTime(secondsLeft)));
 
             // Se lo enviamos a todos
             for (Player player : Bukkit.getOnlinePlayers()) {

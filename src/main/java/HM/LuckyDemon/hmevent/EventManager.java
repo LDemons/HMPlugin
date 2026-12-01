@@ -1,0 +1,479 @@
+package HM.LuckyDemon.hmevent;
+
+import HM.LuckyDemon.HMPlugin;
+import HM.LuckyDemon.events.PlayerListener;
+import org.bukkit.GameMode;
+import HM.LuckyDemon.managers.GameManager;
+import HM.LuckyDemon.managers.LivesManager;
+import HM.LuckyDemon.utils.EventSlot;
+import HM.LuckyDemon.utils.MessageUtils;
+import com.destroystokyo.paper.event.player.PlayerJumpEvent;
+import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.ShadowColor;
+import net.kyori.adventure.text.format.TextColor;
+import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.damage.DamageType;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.NamespacedKey;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityAirChangeEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.map.MapFont;
+import org.bukkit.map.MinecraftFont;
+import org.bukkit.scheduler.BukkitRunnable;
+
+import java.io.File;
+import java.io.IOException;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+
+/**
+ * Eventos de dificultad. Antes del dia 75 cada evento sale una sola vez, en un dia al azar de su rango (como mucho
+ * uno por dia; si hay menos eventos que dias, hay dias sin evento) y cuando esten conectados la mayor cantidad de
+ * jugadores. Desde el 75 se repiten y se juntan: 2 tandas por dia de 1-2 faciles + 1 mediano y a veces 1 dificil.
+ * Quien estaba conectado al girar la tragamonedas y se va durante el evento pierde una vida si no vuelve en 2 min.
+ * Estado en plugins/HMPlugin/events.yml.
+ */
+public final class EventManager implements Listener {
+
+    private static final int REPEAT_DAY = 75;
+    private static final int TANDAS_75 = 2;
+    private static final long TANDA_GAP_MS = 2 * 3600_000L; // desde el 75, entre una tanda y otra
+    private static final long LEAVE_MS = 120_000;           // desconectado durante un evento: pierde una vida
+    private static final int HARD_EVERY = 10;               // desde el 75, 1 de cada 10 tandas lleva un dificil
+    private static final int REMINDER_AFTER = 10;           // s: desde ahi sale arriba a la izquierda que hace el evento
+    private static final int REMINDER_MIN = 60;             // solo en los eventos que duran mas que esto (o sin fin)
+    private static final int FADE_TICKS = 20;
+    private static final int WRAP = 190;                    // ancho maximo de una linea del recordatorio
+    private static final Key BACK = Key.key("hmplugin", "back");
+    private static final Key REMINDER = Key.key("hmplugin", "reminder");
+
+    private static EventManager instance;
+    static final NamespacedKey EVENT_CREEPER = new NamespacedKey(HMPlugin.getInstance(), "event_creeper");
+
+    private final File file;
+    private final Map<String, HMEvent> events = new LinkedHashMap<>();
+    private final Map<String, Active> active = new LinkedHashMap<>();
+    private final List<String> used = new ArrayList<>();
+    private final Set<UUID> participants = new HashSet<>();
+    private final Map<UUID, Long> left = new HashMap<>();
+    private int planDay, tandas;
+    private long lastFire;
+    private boolean launching;
+    private int launchId; // sube al cancelar: la tragamonedas en curso ya no lanza su evento
+    // Recordatorio: barra blanca (transparente en el pack) cuyo texto mueve a la esquina el shader text.vsh del pack
+    private final BossBar reminder = BossBar.bossBar(Component.empty(), 0f, BossBar.Color.WHITE, BossBar.Overlay.PROGRESS);
+    private boolean reminderShown, reminderDirty;
+
+    private static final class Active {
+        final HMEvent ev;
+        final BossBar bar;
+        int elapsed;
+        int fade = -1; // ticks de fade del recordatorio; -1 = todavia no sale
+
+        Active(HMEvent ev, int elapsed) {
+            this.ev = ev;
+            this.elapsed = elapsed;
+            this.bar = BossBar.bossBar(MessageUtils.format("<red>" + ev.label(elapsed)), 1f, BossBar.Color.RED,
+                    BossBar.Overlay.PROGRESS);
+        }
+    }
+
+    public EventManager(HMPlugin plugin) {
+        instance = this;
+        file = new File(plugin.getDataFolder(), "events.yml");
+        EasyEvents.all().forEach(e -> events.put(e.id, e));
+        HardEvents.all().forEach(e -> events.put(e.id, e));
+        load();
+        new BukkitRunnable() {
+            int t;
+
+            @Override
+            public void run() {
+                for (Active a : List.copyOf(active.values())) a.ev.tick();
+                updateReminder();
+                if (++t % 20 == 0) second();
+                if (t % 1200 == 0) {
+                    minute();
+                    save();
+                }
+            }
+        }.runTaskTimer(plugin, 1L, 1L);
+    }
+
+    public static EventManager get() {
+        return instance;
+    }
+
+    public static boolean isActive(String id) {
+        return instance != null && instance.active.containsKey(id);
+    }
+
+    // ---------------- Sorteo ----------------
+
+    private void minute() {
+        int day = GameManager.getInstance().getDay();
+        if (planDay != day) {
+            planDay = day;
+            tandas = day >= REPEAT_DAY ? TANDAS_75
+                    : ThreadLocalRandom.current().nextDouble() < eligible(day).stream().mapToDouble(e -> weight(e, day)).sum() ? 1 : 0;
+            save();
+        }
+        if (tandas <= 0 || launching || EventSlot.isSpinning() || System.currentTimeMillis() - lastFire < TANDA_GAP_MS)
+            return;
+
+        // La mayor cantidad de jugadores: todos los que tienen vidas; desde las 20:00 basta la mitad y desde las 23:00 uno
+        LivesManager lives = LivesManager.getInstance();
+        long online = Bukkit.getOnlinePlayers().stream().filter(p -> lives.getLives(p) > 0).count();
+        long alive = Arrays.stream(Bukkit.getOfflinePlayers()).filter(p -> lives.getLives(p) > 0).count();
+        int hour = LocalTime.now().getHour();
+        long needed = Math.max(1, hour < 20 ? alive : hour < 23 ? (alive + 1) / 2 : 1);
+        if (online < needed || ThreadLocalRandom.current().nextInt(10) != 0) return;
+
+        List<HMEvent> list = day >= REPEAT_DAY ? combo() : pickWeighted(day).map(List::of).orElse(List.of());
+        tandas--;
+        if (list.isEmpty()) return;
+        lastFire = System.currentTimeMillis();
+        if (day < REPEAT_DAY) list.forEach(e -> used.add(e.id));
+        launch(list);
+    }
+
+    private List<HMEvent> eligible(int day) {
+        return events.values().stream().filter(e -> e.minDay <= day && day <= e.maxDay && !used.contains(e.id)).toList();
+    }
+
+    // Los que estan por acabar su rango pesan mas: el ultimo dia de su rango sale seguro
+    private static double weight(HMEvent e, int day) {
+        return 1.0 / (Math.min(e.maxDay, REPEAT_DAY - 1) - day + 1);
+    }
+
+    private Optional<HMEvent> pickWeighted(int day) {
+        List<HMEvent> list = eligible(day);
+        double r = ThreadLocalRandom.current().nextDouble() * list.stream().mapToDouble(e -> weight(e, day)).sum();
+        for (HMEvent e : list) {
+            r -= weight(e, day);
+            if (r < 0) return Optional.of(e);
+        }
+        return list.isEmpty() ? Optional.empty() : Optional.of(list.getLast());
+    }
+
+    // Desde el 75: los faciles son los que mejor se juntan
+    private List<HMEvent> combo() {
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        List<HMEvent> list = new ArrayList<>();
+        pick(HMEvent.EASY, list);
+        if (r.nextBoolean()) pick(HMEvent.EASY, list);
+        pick(HMEvent.MEDIUM, list);
+        if (r.nextInt(HARD_EVERY) == 0) pick(HMEvent.HARD, list);
+        return list;
+    }
+
+    private void pick(int tier, List<HMEvent> list) {
+        List<HMEvent> options = events.values().stream()
+                .filter(e -> e.tier == tier && !active.containsKey(e.id) && !list.contains(e)).toList();
+        if (!options.isEmpty()) list.add(options.get(ThreadLocalRandom.current().nextInt(options.size())));
+    }
+
+    // Una tragamonedas por evento, una detras de otra; cada evento empieza al cerrarse la suya
+    private void launch(List<HMEvent> list) {
+        launching = true;
+        EasyEvents.players().forEach(p -> participants.add(p.getUniqueId()));
+        spinFrom(list, 0);
+    }
+
+    private void spinFrom(List<HMEvent> list, int i) {
+        HMEvent ev = list.get(i);
+        int id = launchId;
+        boolean ok = EventSlot.spin(null, ev.name, ev.description, () -> {
+            if (id != launchId) return; // parado con /hm evento parar mientras giraba
+            start(ev, 0);
+            if (i + 1 < list.size()) spinFrom(list, i + 1);
+            else launching = false;
+        });
+        if (!ok) launching = false;
+    }
+
+    // ---------------- Eventos activos ----------------
+
+    private void start(HMEvent ev, int elapsed) {
+        Active old = active.remove(ev.id);
+        if (old != null) Bukkit.getServer().hideBossBar(old.bar);
+        reminderDirty = true;
+        Active a = new Active(ev, elapsed);
+        active.put(ev.id, a);
+        if (ev.bar()) Bukkit.getServer().showBossBar(a.bar);
+        save();
+    }
+
+    private void stop(Active a) {
+        a.ev.end();
+        Bukkit.getServer().hideBossBar(a.bar);
+        active.remove(a.ev.id);
+        reminderDirty = true;
+        Bukkit.getServer().sendActionBar(MessageUtils.format("<gray>Terminó el evento <red>" + a.ev.name));
+        save();
+    }
+
+    private void second() {
+        for (Active a : List.copyOf(active.values())) {
+            a.elapsed++;
+            a.ev.second(a.elapsed);
+            if ((a.ev.seconds > 0 && a.elapsed >= a.ev.seconds) || a.ev.done()) {
+                stop(a);
+                continue;
+            }
+            if (a.fade < 0 && a.elapsed >= REMINDER_AFTER && (a.ev.seconds == 0 || a.ev.seconds > REMINDER_MIN))
+                a.fade = 0;
+            a.bar.name(MessageUtils.format("<red>" + a.ev.label(a.elapsed)));
+            if (a.ev.seconds > 0) a.bar.progress(Math.max(0f, Math.min(1f, a.ev.progress(a.elapsed))));
+        }
+
+        long now = System.currentTimeMillis();
+        left.entrySet().removeIf(entry -> {
+            if (now - entry.getValue() < LEAVE_MS) return false;
+            OfflinePlayer p = Bukkit.getOfflinePlayer(entry.getKey());
+            int lives = LivesManager.getInstance().getLives(p);
+            if (lives > 0) {
+                LivesManager.getInstance().setLives(p, lives - 1);
+                Bukkit.broadcast(MessageUtils.format("<dark_red>" + p.getName()
+                        + " <red>abandonó un evento de dificultad y perdió una vida."));
+            }
+            participants.remove(entry.getKey());
+            return true;
+        });
+        if (!launching && !timedActive()) {
+            participants.clear();
+            PlayerListener.releaseEventDead();
+        }
+    }
+
+    /** Mientras gira la tragamonedas o dura un evento con tiempo, los que mueren esperan en espectador. */
+    public static boolean holdsDead() {
+        return instance != null && (instance.launching || instance.timedActive());
+    }
+
+    // Los eventos sin fin fijo (Luna asesina) no atan a nadie al server
+    private boolean timedActive() {
+        return active.values().stream().anyMatch(a -> a.ev.seconds > 0);
+    }
+
+    // ---------------- Recordatorio ----------------
+
+    /**
+     * Arriba a la izquierda, el nombre y la descripcion de cada evento que lleva 1 min, con fade in. Cada linea va
+     * con el color (253, linea + 32 si es titulo, opacidad) y vuelve a su inicio con espacios negativos (fuente
+     * hmplugin:back), asi el texto mide 0 y el shader sabe donde empieza. Sin el pack se ve arriba en el centro.
+     */
+    private void updateReminder() {
+        boolean changed = reminderDirty;
+        for (Active a : active.values()) {
+            if (a.fade >= 0 && a.fade < FADE_TICKS) {
+                a.fade++;
+                changed = true;
+            }
+        }
+        if (!changed) return;
+        reminderDirty = false;
+
+        Component text = Component.empty();
+        int line = 0;
+        for (Active a : active.values()) {
+            if (a.fade < 0) continue;
+            if (line > 0) line++; // linea en blanco entre eventos
+            int alpha = 255 * a.fade / FADE_TICKS;
+            List<String> lines = new ArrayList<>(List.of(a.ev.name));
+            lines.addAll(wrap(a.ev.description));
+            int box = width(a.ev.name, true);
+            for (String l : lines.subList(1, lines.size())) box = Math.max(box, width(l, false));
+            int blocks = (box + 4 + 8) / 9; // fondo de bloques de 9 con 2 de margen a cada lado
+            for (int i = 0; i < lines.size(); i++) {
+                text = text.append(reminderLine(lines.get(i), line++, i == 0, i == lines.size() - 1, alpha, blocks));
+            }
+        }
+        if (line == 0) {
+            if (reminderShown) Bukkit.getServer().hideBossBar(reminder);
+            reminderShown = false;
+            return;
+        }
+        reminder.name(text.shadowColor(ShadowColor.none()));
+        if (!reminderShown) Bukkit.getServer().showBossBar(reminder);
+        reminderShown = true;
+    }
+
+    /**
+     * Una linea del recordatorio: fondo negro (y la linea roja de arriba en la primera y la de abajo en la ultima),
+     * vuelta al inicio, 2 de margen, el texto y vuelta al inicio otra vez: la linea entera mide 0.
+     */
+    private static Component reminderLine(String s, int line, boolean first, boolean last, int alpha, int blocks) {
+        int l = Math.min(line, 31);
+        Component c = Component.empty()
+                .append(glyphs('', blocks, l | 64, alpha)).append(back(blocks * 9));
+        if (first) c = c.append(glyphs('', blocks, l | 96, alpha)).append(back(blocks * 9));
+        if (last) c = c.append(glyphs('', blocks, l | 96, alpha)).append(back(blocks * 9));
+        return c.append(Component.text("").font(REMINDER))
+                .append(Component.text(s, TextColor.color(253, l | (first ? 32 : 0), alpha))
+                        .decoration(TextDecoration.BOLD, first))
+                .append(back(width(s, first) + 2));
+    }
+
+    // n bloques de 9 pegados (cada glyph avanza 10: -1 despues de cada uno)
+    private static Component glyphs(char glyph, int n, int g, int alpha) {
+        return Component.text((glyph + "").repeat(n), TextColor.color(253, g, alpha)).font(REMINDER);
+    }
+
+    private static Component back(int w) {
+        StringBuilder sb = new StringBuilder();
+        for (; w > 511; w -= 256) sb.append('');
+        for (int i = 0; i < 9; i++) if ((w >> i & 1) != 0) sb.append((char) (0xE400 + i));
+        return Component.text(sb.toString()).font(BACK);
+    }
+
+    // Ancho en la fuente del juego (MinecraftFont es la de los mapas: mismos anchos); negrita +1 por letra
+    private static int width(String s, boolean bold) {
+        int w = 0;
+        for (char c : s.toCharArray()) {
+            MapFont.CharacterSprite sprite = MinecraftFont.Font.getChar(c);
+            w += (sprite == null ? 5 : sprite.getWidth()) + 1 + (bold ? 1 : 0);
+        }
+        return w;
+    }
+
+    private static List<String> wrap(String text) {
+        List<String> lines = new ArrayList<>();
+        String cur = "";
+        for (String word : text.split(" ")) {
+            String next = cur.isEmpty() ? word : cur + " " + word;
+            if (!cur.isEmpty() && width(next, false) > WRAP) {
+                lines.add(cur);
+                next = word;
+            }
+            cur = next;
+        }
+        if (!cur.isEmpty()) lines.add(cur);
+        return lines;
+    }
+
+    // ---------------- Comando ----------------
+
+    /** /hm evento [id]: lanza ese evento o uno al azar, sin mirar el dia ni marcarlo como salido. */
+    public String launchManual(String id) {
+        if (launching || EventSlot.isSpinning()) return "Ya hay un evento de dificultad girando.";
+        HMEvent ev;
+        if (id == null) {
+            List<HMEvent> options = events.values().stream().filter(e -> !active.containsKey(e.id)).toList();
+            if (options.isEmpty()) return "Todos los eventos ya están activos.";
+            ev = options.get(ThreadLocalRandom.current().nextInt(options.size()));
+        } else {
+            ev = events.get(id.toLowerCase());
+            if (ev == null) return "Eventos: " + String.join(", ", events.keySet());
+        }
+        launch(List.of(ev));
+        return null;
+    }
+
+    public void stopAll() {
+        List.copyOf(active.values()).forEach(this::stop);
+    }
+
+    /** /hm evento parar: acaba los activos y la tragamonedas que este girando no empieza nada. */
+    public void cancelAll() {
+        launchId++;
+        launching = false;
+        stopAll();
+    }
+
+    public Set<String> ids() {
+        return events.keySet();
+    }
+
+    // ---------------- Listeners ----------------
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent e) {
+        left.remove(e.getPlayer().getUniqueId());
+        active.values().stream().filter(a -> a.ev.bar()).forEach(a -> e.getPlayer().showBossBar(a.bar));
+        if (reminderShown) e.getPlayer().showBossBar(reminder);
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        UUID id = e.getPlayer().getUniqueId();
+        // Los muertos que esperan en espectador no pierden vida por irse
+        if (participants.contains(id) && e.getPlayer().getGameMode() != GameMode.SPECTATOR
+                && (launching || timedActive())) left.put(id, System.currentTimeMillis());
+    }
+
+    // Creepers de 1 de vida de los eventos: mueren de un golpe aunque tengan Resistencia (Death Train, dias 40+)
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEventCreeperHit(EntityDamageByEntityEvent e) {
+        if (!e.getEntity().getPersistentDataContainer().has(EVENT_CREEPER)) return;
+        Entity d = e.getDamager();
+        if (d instanceof Player || d instanceof Projectile pr && pr.getShooter() instanceof Player) e.setDamage(1000);
+    }
+
+    /** Saltar duele: medio corazon por salto. */
+    @EventHandler(ignoreCancelled = true)
+    public void onJump(PlayerJumpEvent e) {
+        if (isActive("salto") && EasyEvents.players().anyMatch(p -> p == e.getPlayer()))
+            EasyEvents.hurt(e.getPlayer(), 1, DamageType.GENERIC);
+    }
+
+    /** Branquias: fuera del agua manda el aire del evento (pisa la recarga del juego y el aire rapido del 50/60). */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onAirChange(EntityAirChangeEvent e) {
+        Entity en = e.getEntity();
+        Integer air = EasyEvents.gillAir.get(en.getUniqueId());
+        if (air != null && isActive("branquias") && en instanceof Player p && !p.isUnderWater()) e.setAmount(air);
+    }
+
+    // ---------------- Guardado ----------------
+
+    private void load() {
+        YamlConfiguration y = YamlConfiguration.loadConfiguration(file);
+        used.addAll(y.getStringList("used"));
+        planDay = y.getInt("plan_day");
+        tandas = y.getInt("tandas");
+        lastFire = y.getLong("last_fire");
+        ConfigurationSection sec = y.getConfigurationSection("active");
+        if (sec != null) for (String id : sec.getKeys(false)) {
+            HMEvent ev = events.get(id);
+            if (ev != null) start(ev, sec.getInt(id));
+        }
+    }
+
+    public void save() {
+        YamlConfiguration y = new YamlConfiguration();
+        y.set("used", used);
+        y.set("plan_day", planDay);
+        y.set("tandas", tandas);
+        y.set("last_fire", lastFire);
+        active.values().forEach(a -> y.set("active." + a.ev.id, a.elapsed));
+        try {
+            y.save(file);
+        } catch (IOException ex) {
+            HMPlugin.getInstance().getLogger().warning("No se pudo guardar events.yml: " + ex.getMessage());
+        }
+    }
+}

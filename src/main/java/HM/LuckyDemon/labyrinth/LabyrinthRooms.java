@@ -577,6 +577,12 @@ final class LabyrinthRooms {
             for (int y = FLOOR + 1; y <= TOWER_TOP; y++) {
                 c.setBlock(x, y, z, (y - FLOOR) % 9 == 0 ? Material.POLISHED_DEEPSLATE : towerBrick(r));
             }
+            // Spawners de phantoms en la cara de la torre, uno por vuelta y cada vez en otro lado (Nacho). Se
+            // configuran al cargar el chunk (LabyrinthManager.onPortalChunkLoad): ChunkData no guarda el mob
+            int[][] sides = { { TOWER_R, 0 }, { 0, TOWER_R }, { -TOWER_R, 0 }, { 0, -TOWER_R } };
+            for (int i = 0; i < TOWER_TURNS; i++) {
+                if (du == sides[i][0] && dv == sides[i][1]) c.setBlock(x, FLOOR + 10 + i * TOWER_PITCH, z, Material.SPAWNER);
+            }
             if (du == 0 && dv == 0) {
                 barrel(c, x, TOWER_TOP + 1, z);
             } else if (Math.abs(du) == 3 && Math.abs(dv) == 3) {

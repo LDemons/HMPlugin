@@ -99,9 +99,9 @@ public class TimerBoard implements Listener {
             lines.add(new Line(2, "Experiencia", TextColor.color(0x9CFF3A),
                     clock(Day70Listener.XP_EVERY - Day70Listener.timer(p, "xp_timer"))));
             int idle = Day70Listener.idleSeconds(p);
-            if (idle >= Day70Listener.AFK_AFTER - 10) { // solo en los últimos 10 s antes del daño (Nacho)
+            if (idle >= Day70Listener.afkAfter() - 10) { // solo en los últimos 10 s antes del daño (Nacho)
                 lines.add(new Line(3, "AFK", TextColor.color(0xAAAAAA),
-                        idle >= Day70Listener.AFK_AFTER ? "¡Te ahogas!" : clock(Day70Listener.AFK_AFTER - idle)));
+                        idle >= Day70Listener.afkAfter() ? "¡Te ahogas!" : clock(Day70Listener.afkAfter() - idle)));
             }
         }
         return lines;

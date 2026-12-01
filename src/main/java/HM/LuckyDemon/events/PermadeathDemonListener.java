@@ -127,6 +127,7 @@ public class PermadeathDemonListener implements Listener {
         spin = 0;
         decided = false;
         crystalRegen.clear();
+        CelestialLifeListener.start();
         if (!isDemon(dragon)) {
             dragon.getPersistentDataContainer().set(demonKey, PersistentDataType.BYTE, (byte) 1);
             AttributeInstance max = dragon.getAttribute(Attribute.MAX_HEALTH);
@@ -473,6 +474,7 @@ public class PermadeathDemonListener implements Listener {
         crystalRegen.clear();
         spin = 0;
         Bukkit.broadcast(MessageUtils.format("<gold><bold>¡El Permadeath Demon ha sido derrotado!"));
+        CelestialLifeListener.end();
         for (Player p : e.getEntity().getWorld().getPlayers()) {
             // 6 bloques arriba para que la explosión del cohete no le haga daño
             Firework fw = p.getWorld().spawn(p.getLocation().add(0, 6, 0), Firework.class);

@@ -101,6 +101,8 @@ public class ScoreboardManager {
                 : ObjectContents.playerHead(player.getName());
         return Component.object(head)
                 .append(Component.text(" ❤ ", color))
+                .append(HM.LuckyDemon.events.CelestialLifeListener.hasLife(player)
+                        ? Component.text("❤ ", NamedTextColor.AQUA) : Component.empty())
                 .colorIfAbsent(NamedTextColor.WHITE);
     }
 
