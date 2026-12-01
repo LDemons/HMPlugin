@@ -935,24 +935,21 @@ public class PlayerListener implements Listener {
 
         // Mensaje de cabecera dependiendo de si fue permabaneado o perdió una vida
         Component headerMsg;
-        if (remainingLives <= 0) {
+        if (remainingLives <= 0) { // como el original: se avisa el permaban
             headerMsg = MessageUtils.format(
-                    "<red>¡Este es el comienzo del sufrimiento eterno de <dark_red><bold>" + victim + "</bold><red>!");
+                    "<red>¡Este es el comienzo del sufrimiento eterno de <dark_red><bold>" + victim + "</bold><red>! "
+                            + "<dark_red><bold>¡HA SIDO PERMABANEADO!");
         } else {
             headerMsg = MessageUtils.format(
                     "<red>¡Este es el comienzo del sufrimiento eterno de <dark_red><bold>" + victim + "</bold><red>!");
         }
 
-        Component deathMsg;
-        if (customMessage != null && !customMessage.isEmpty()) {
-            deathMsg = MessageUtils.format(
-                    "<red><bold>Vidas restantes: <yellow>" + remainingLives + "/"
-                            + livesManager.getMaxLives() + " <gray>- <italic>\"" + customMessage + "\"");
-        } else {
-            deathMsg = MessageUtils.format(
-                    "<red><bold>Vidas restantes: <yellow>" + remainingLives + "/"
-                            + livesManager.getMaxLives());
-        }
+        // Como el original: su mensaje (o el de por defecto) solo en su linea, en gris, con mayuscula y punto final
+        String line = customMessage != null && !customMessage.isEmpty()
+                ? customMessage.replace("%player%", victim)
+                : victim + " ha muerto y ahora descansa en paz";
+        line = Character.toUpperCase(line.charAt(0)) + line.substring(1) + (line.endsWith(".") ? "" : ".");
+        Component deathMsg = MessageUtils.format("<gray><italic>" + line);
 
         // Hacer el mensaje de muerte de Minecraft en blanco
         Component whiteDeathMessage = originalDeathMessage != null
