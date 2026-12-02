@@ -129,6 +129,7 @@ public class WebhookUtils {
         json.addProperty("maxPlayers", maxPlayers);
         json.addProperty("version", version);
         json.addProperty("software", software);
+        json.addProperty("serverVersion", Bukkit.getVersion());
 
         String error = postJson(webhookUrl(), json.toString());
         if (error == null) {
