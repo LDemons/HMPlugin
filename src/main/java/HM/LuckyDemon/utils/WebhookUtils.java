@@ -87,6 +87,21 @@ public class WebhookUtils {
         });
     }
 
+    public static void sendDayChange(int day, int difficultyLevel) {
+        Bukkit.getScheduler().runTaskAsynchronously(HMPlugin.getInstance(), () -> {
+            JsonObject json = new JsonObject();
+            json.addProperty("tipo", "dia");
+            json.addProperty("day", day);
+            json.addProperty("difficultyLevel", difficultyLevel);
+            json.addProperty("timestamp", System.currentTimeMillis());
+
+            String error = postJson(webhookUrl(), json.toString());
+            if (error != null) {
+                Bukkit.getLogger().warning("Error al enviar cambio de dia: " + error);
+            }
+        });
+    }
+
     public static void sendServerStatus(String status) {
         sendServerStatus(status, false);
     }
