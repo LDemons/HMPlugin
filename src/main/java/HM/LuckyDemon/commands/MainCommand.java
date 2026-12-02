@@ -63,6 +63,10 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                     "<yellow>/hm slimes <white>- Empieza una lluvia de slimes <gray>(Dia 70+, Solo OP)");
             MessageUtils.send(player, "<yellow>/hm modulo <white>- Crea un Modulo de la Muerte <gray>(Solo OP)");
             MessageUtils.send(player,
+                    "<yellow>/hm participantes [add|quitar <jugador>] <white>- Jugadores que cuentan para el final <gray>(Solo OP)");
+            MessageUtils.send(player,
+                    "<yellow>/hm creditos [cancion|parar] <white>- Lanza los créditos finales <gray>(Solo OP)");
+            MessageUtils.send(player,
                     "<yellow>/hm evento [id|parar] <white>- Lanza un evento de dificultad (al azar o ese) o acaba los activos <gray>(Solo OP)");
             return true;
         }
@@ -213,6 +217,59 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             }
             HM.LuckyDemon.managers.StatsManager.get().saveAll();
             MessageUtils.send(player, "<green>Stats guardadas en plugins/HMPlugin/stats.yml");
+            return true;
+        }
+
+        if (args[0].equalsIgnoreCase("creditos")) {
+            if (!player.isOp()) {
+                MessageUtils.send(player, "<red>No tienes permisos.");
+                return true;
+            }
+            if (args.length > 1 && args[1].equalsIgnoreCase("parar")) {
+                HM.LuckyDemon.utils.Credits.stop();
+                MessageUtils.send(player, "<yellow>Créditos parados.");
+                return true;
+            }
+            String song = args.length > 1 ? args[1].toLowerCase() : HM.LuckyDemon.utils.Credits.DEFAULT_SONG;
+            if (!HM.LuckyDemon.utils.Credits.start(song)) {
+                MessageUtils.send(player, "<red>No hay canción \"" + song + "\". Disponibles: "
+                        + HM.LuckyDemon.utils.Credits.songs() + " <gray>(.ogg en plugins/HMPlugin/creditos, reiniciar al cambiarlos)");
+            }
+            return true;
+        }
+
+        if (args[0].equalsIgnoreCase("participantes")) {
+            if (!player.isOp()) {
+                MessageUtils.send(player, "<red>No tienes permisos.");
+                return true;
+            }
+            if (args.length >= 3 && (args[1].equalsIgnoreCase("add") || args[1].equalsIgnoreCase("quitar"))) {
+                org.bukkit.OfflinePlayer target = Bukkit.getOfflinePlayerIfCached(args[2]);
+                if (target == null) {
+                    MessageUtils.send(player, "<red>Ese jugador tiene que haber entrado al server al menos una vez.");
+                    return true;
+                }
+                boolean add = args[1].equalsIgnoreCase("add");
+                boolean changed = add ? HM.LuckyDemon.managers.Participants.add(target)
+                        : HM.LuckyDemon.managers.Participants.remove(target);
+                MessageUtils.send(player, !changed ? "<yellow>" + target.getName() + (add ? " ya estaba" : " no estaba") + " en la lista."
+                        : "<green>" + target.getName() + (add ? " agregado a" : " quitado de") + " los participantes.");
+                return true;
+            }
+            if (args.length > 1) {
+                MessageUtils.send(player, "<yellow>Uso: /hm participantes [add|quitar <jugador>]");
+                return true;
+            }
+            List<org.bukkit.OfflinePlayer> all = HM.LuckyDemon.managers.Participants.all();
+            if (HM.LuckyDemon.HMPlugin.getInstance().getConfig().getStringList("participants").isEmpty())
+                MessageUtils.send(player, "<yellow>La lista está vacía: mientras tanto cuentan todos los que entraron alguna vez.");
+            MessageUtils.send(player, "<gold>Participantes con vidas: <white>" + HM.LuckyDemon.managers.Participants.alive().size()
+                    + "<gray>/" + all.size());
+            for (org.bukkit.OfflinePlayer p : all) {
+                int l = HM.LuckyDemon.managers.Participants.lives(p);
+                MessageUtils.send(player, (l <= 0 ? "<dark_gray>☠ <gray><strikethrough>" : (l >= 3 ? "<green>" : l == 2 ? "<yellow>" : "<red>")
+                        + "❤".repeat(l) + " <white>") + p.getName());
+            }
             return true;
         }
 
@@ -692,7 +749,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             // Sugerir subcomandos principales
             List<String> subcommands = Arrays.asList("day", "items", "awake", "mensaje", "lives", "resetlives",
                     "addlife", "reducestorm", "resetdifficulty", "resethealth", "netheriteArmor", "finalmsg",
-                    "beginning", "labyrinth", "evento", "infernal", "manzanas", "medallas", "corazones", "timers", "slimes", "modulo", "stats");
+                    "beginning", "labyrinth", "evento", "infernal", "manzanas", "medallas", "corazones", "timers", "slimes", "modulo", "stats", "participantes", "creditos");
             return subcommands.stream()
                     .filter(sub -> sub.toLowerCase().startsWith(args[0].toLowerCase()))
                     .collect(Collectors.toList());
@@ -704,6 +761,15 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                 List<String> ids = new ArrayList<>(HM.LuckyDemon.hmevent.EventManager.get().ids());
                 ids.add("parar");
                 return ids.stream().filter(s -> s.startsWith(args[1].toLowerCase())).collect(Collectors.toList());
+            }
+            if (subcommand.equals("creditos") && sender.isOp()) {
+                List<String> opts = new ArrayList<>(HM.LuckyDemon.utils.Credits.songs());
+                opts.add("parar");
+                return opts.stream().filter(s -> s.startsWith(args[1].toLowerCase())).collect(Collectors.toList());
+            }
+            if (subcommand.equals("participantes") && sender.isOp()) {
+                return java.util.stream.Stream.of("add", "quitar").filter(s -> s.startsWith(args[1].toLowerCase()))
+                        .collect(Collectors.toList());
             }
             if (subcommand.equals("timers")) {
                 return Arrays.asList("on", "off").stream().filter(s -> s.startsWith(args[1].toLowerCase()))
@@ -758,6 +824,12 @@ public class MainCommand implements CommandExecutor, TabCompleter {
 
         if (args.length == 3) {
             String subcommand = args[0].toLowerCase();
+
+            if (subcommand.equals("participantes") && sender.isOp()) {
+                return Arrays.stream(Bukkit.getOfflinePlayers()).map(org.bukkit.OfflinePlayer::getName)
+                        .filter(n -> n != null && n.toLowerCase().startsWith(args[2].toLowerCase()))
+                        .collect(Collectors.toList());
+            }
 
             // Comando mensaje - sugerir texto de ejemplo
             if (subcommand.equals("mensaje")) {

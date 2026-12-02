@@ -74,6 +74,8 @@ public class PlayerListener implements Listener {
         updateHealth(p);
         HM.LuckyDemon.items.HMItems.updateTextures(p.getInventory());
         HM.LuckyDemon.items.HMItems.updateTextures(p.getEnderChest());
+        if (GameManager.getInstance().getDay() == 1 && !p.isOp()) HM.LuckyDemon.managers.Participants.add(p);
+        if (p.isOp()) HM.LuckyDemon.managers.Participants.checkEnd();
         Integer lost = inactivityLost.remove(p.getUniqueId());
         if (lost != null) {
             Bukkit.broadcast(MessageUtils.format("<red>" + p.getName() + " perdió " + lost
@@ -126,16 +128,22 @@ public class PlayerListener implements Listener {
     private static final long INACTIVE_MS = 7L * 24 * 60 * 60 * 1000;
     private static final java.util.Map<UUID, Integer> inactivityLost = new java.util.concurrent.ConcurrentHashMap<>();
 
-    private void checkInactivity(OfflinePlayer p) throws Exception {
-        if (!p.hasPlayedBefore()) return;
-        var config = HMPlugin.getInstance().getConfig();
-        String checkPath = "inactivity_checked." + p.getUniqueId();
+    /** Vidas que se le cobrarian por inactividad al entrar (0 si esta conectado o nunca entro). */
+    public static int inactivityPending(OfflinePlayer p) {
+        if (p.isOnline() || !p.hasPlayedBefore()) return 0;
         long start = GameManager.getInstance().getStartDate().atStartOfDay(java.time.ZoneId.systemDefault())
                 .toInstant().toEpochMilli();
         // desde la ultima salida, el inicio del HM o el ultimo castigo (si no, tras /hm resetlives se castigaria otra vez)
-        long since = Math.max(p.getLastSeen(), Math.max(start, config.getLong(checkPath, 0)));
+        long checked = HMPlugin.getInstance().getConfig().getLong("inactivity_checked." + p.getUniqueId(), 0);
+        long since = Math.max(p.getLastSeen(), Math.max(start, checked));
+        return (int) ((System.currentTimeMillis() - since) / INACTIVE_MS);
+    }
+
+    private void checkInactivity(OfflinePlayer p) throws Exception {
+        var config = HMPlugin.getInstance().getConfig();
+        String checkPath = "inactivity_checked." + p.getUniqueId();
         long now = System.currentTimeMillis();
-        int lost = (int) ((now - since) / INACTIVE_MS);
+        int lost = inactivityPending(p);
         if (lost <= 0) return;
         // config y tab no son seguros fuera del hilo principal
         Bukkit.getScheduler().callSyncMethod(HMPlugin.getInstance(), () -> {

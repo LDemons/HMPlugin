@@ -34,6 +34,7 @@ public class LivesManager {
         HMPlugin.getInstance().saveConfig();
         Player online = player.getPlayer();
         if (online != null) ScoreboardManager.getInstance().updateTabName(online);
+        Participants.checkEnd();
     }
 
     /**

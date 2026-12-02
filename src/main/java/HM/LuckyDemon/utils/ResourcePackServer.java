@@ -29,6 +29,9 @@ public class ResourcePackServer implements Listener {
     private int port;
     private String sha1;
     private UUID packId;
+    private String creditsSha1;
+    private UUID creditsId;
+    private static ResourcePackServer instance;
 
     public boolean start() {
         HMPlugin plugin = HMPlugin.getInstance();
@@ -42,14 +45,16 @@ public class ResourcePackServer implements Listener {
             packId = UUID.nameUUIDFromBytes(pack);
 
             http = HttpServer.create(new InetSocketAddress(port), 0);
-            http.createContext("/HMPack.zip", ex -> {
-                ex.getResponseHeaders().add("Content-Type", "application/zip");
-                ex.sendResponseHeaders(200, pack.length);
-                try (OutputStream out = ex.getResponseBody()) {
-                    out.write(pack);
-                }
-            });
+            serve("/HMPack.zip", pack);
+            Credits.load(new java.io.File(plugin.getDataFolder(), "creditos"));
+            byte[] music = Credits.pack();
+            if (music != null) {
+                creditsSha1 = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1").digest(music));
+                creditsId = UUID.nameUUIDFromBytes(music);
+                serve("/HMCreditos.zip", music);
+            }
             http.start();
+            instance = this;
             plugin.getLogger().info("Resource pack servido en el puerto " + port + " (sha1 " + sha1 + ")");
             return true;
         } catch (Exception e) {
@@ -58,22 +63,45 @@ public class ResourcePackServer implements Listener {
         }
     }
 
+    private void serve(String path, byte[] data) {
+        http.createContext(path, ex -> {
+            ex.getResponseHeaders().add("Content-Type", "application/zip");
+            ex.sendResponseHeaders(200, data.length);
+            try (OutputStream out = ex.getResponseBody()) {
+                out.write(data);
+            }
+        });
+    }
+
     public void stop() {
         if (http != null) http.stop(0);
+    }
+
+    // Se usa la misma direccion con la que el jugador se conecto al server, asi le sirve desde donde este
+    private URI url(Player player, String file) {
+        InetSocketAddress joined = player.getVirtualHost();
+        String host = joined != null ? joined.getHostString()
+                : Bukkit.getIp().isEmpty() ? "localhost" : Bukkit.getIp();
+        return URI.create("http://" + host + ":" + port + "/" + file);
+    }
+
+    /** Pack aparte con la musica de los creditos (no obligatorio: rechazarlo no expulsa). */
+    public static void sendCredits(Player player) {
+        if (instance == null || instance.creditsId == null) return;
+        player.sendResourcePacks(ResourcePackRequest.resourcePackRequest()
+                .packs(ResourcePackInfo.resourcePackInfo(instance.creditsId, instance.url(player, "HMCreditos.zip"), instance.creditsSha1))
+                .required(false)
+                .prompt(MessageUtils.format("<gray>Música de los créditos finales del HM.")));
     }
 
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         Player player = e.getPlayer();
-        // Se usa la misma direccion con la que el jugador se conecto al server, asi le sirve desde donde este
-        InetSocketAddress joined = player.getVirtualHost();
-        String host = joined != null ? joined.getHostString()
-                : Bukkit.getIp().isEmpty() ? "localhost" : Bukkit.getIp();
-        URI url = URI.create("http://" + host + ":" + port + "/HMPack.zip");
-
         player.sendResourcePacks(ResourcePackRequest.resourcePackRequest()
-                .packs(ResourcePackInfo.resourcePackInfo(packId, url, sha1))
+                .packs(ResourcePackInfo.resourcePackInfo(packId, url(player, "HMPack.zip"), sha1))
                 .required(true)
                 .prompt(MessageUtils.format("<red>HMPlugin necesita este pack para sus animaciones.")));
+        // La musica (unos MB) solo para el final
+        if (HM.LuckyDemon.managers.GameManager.getInstance().getDay() >= 80) sendCredits(player);
     }
 }

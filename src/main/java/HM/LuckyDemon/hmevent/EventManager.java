@@ -5,6 +5,7 @@ import HM.LuckyDemon.events.PlayerListener;
 import org.bukkit.GameMode;
 import HM.LuckyDemon.managers.GameManager;
 import HM.LuckyDemon.managers.LivesManager;
+import HM.LuckyDemon.managers.Participants;
 import HM.LuckyDemon.utils.EventSlot;
 import HM.LuckyDemon.utils.MessageUtils;
 import com.destroystokyo.paper.event.player.PlayerJumpEvent;
@@ -150,9 +151,9 @@ public final class EventManager implements Listener {
             return;
 
         // La mayor cantidad de jugadores: todos los que tienen vidas; desde las 20:00 basta la mitad y desde las 23:00 uno
-        LivesManager lives = LivesManager.getInstance();
-        long online = Bukkit.getOnlinePlayers().stream().filter(p -> lives.getLives(p) > 0).count();
-        long alive = Arrays.stream(Bukkit.getOfflinePlayers()).filter(p -> lives.getLives(p) > 0).count();
+        List<OfflinePlayer> aliveList = Participants.alive();
+        long online = aliveList.stream().filter(OfflinePlayer::isOnline).count();
+        long alive = aliveList.size();
         int hour = LocalTime.now().getHour();
         long needed = Math.max(1, hour < 20 ? alive : hour < 23 ? (alive + 1) / 2 : 1);
         if (online < needed || ThreadLocalRandom.current().nextInt(10) != 0) return;

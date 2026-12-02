@@ -67,6 +67,11 @@ public class StatsManager implements Listener {
         return instance;
     }
 
+    /** Solo lectura (creditos finales). */
+    public YamlConfiguration data() {
+        return data;
+    }
+
     // --- Contadores llamados desde otros listeners ---
 
     /** Totem usado (TotemFailListener): popeado o fallado. */

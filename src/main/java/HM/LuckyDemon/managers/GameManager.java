@@ -127,6 +127,7 @@ public class GameManager {
         saveToConfig();
 
         HMPlugin.getInstance().getDifficultyManager().setCurrentDay(day);
+        Participants.checkEnd();
 
         // Solo anunciar si es cambio manual
         if (!automatic) {
