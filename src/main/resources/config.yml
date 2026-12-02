@@ -25,5 +25,6 @@ resource_pack:
   port: 8124
 
 # Webhook de n8n que recibe todos los eventos: abierto, cerrado y player_death.
+# No commitear la URL real: se configura en plugins/HMPlugin/config.yml del servidor.
 # El workflow decide el formato/destino segun el campo "tipo" del body.
-discord_webhook: "https://elitedesk.tail5ad39e.ts.net/webhook/0a174af0-58ed-4d7c-8372-c595a9a46181"
+discord_webhook: ""
