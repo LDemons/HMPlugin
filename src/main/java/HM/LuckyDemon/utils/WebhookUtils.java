@@ -66,6 +66,7 @@ public class WebhookUtils {
         int onlineCount = Bukkit.getOnlinePlayers().size();
         int remainingLives = LivesManager.getInstance().getLives(player);
         int maxLives = LivesManager.getInstance().getMaxLives();
+        int day = GameManager.getInstance().getDay();
 
         Bukkit.getScheduler().runTaskAsynchronously(HMPlugin.getInstance(), () -> {
             JsonObject json = new JsonObject();
@@ -76,6 +77,7 @@ public class WebhookUtils {
             json.addProperty("onlineCount", onlineCount);
             json.addProperty("remainingLives", remainingLives);
             json.addProperty("maxLives", maxLives);
+            json.addProperty("day", day);
             json.addProperty("timestamp", System.currentTimeMillis());
 
             String error = postJson(webhookUrl(), json.toString());
