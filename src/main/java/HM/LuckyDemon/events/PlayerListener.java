@@ -169,7 +169,8 @@ public class PlayerListener implements Listener {
         e.quitMessage(MessageUtils.format("<gray>[<red>-<gray>] <yellow>" + e.getPlayer().getName()));
         // Limpiar el registro cuando el jugador sale
         pvpMessageShown.remove(e.getPlayer().getUniqueId());
-        if (e.getReason() != PlayerQuitEvent.QuitReason.KICKED) {
+        // Sin vidas ya se aviso con player_permadeath: no repetir el evento como leave
+        if (HM.LuckyDemon.managers.LivesManager.getInstance().getLives(e.getPlayer()) > 0) {
             WebhookUtils.sendPlayerEvent("player_leave", e.getPlayer());
         }
     }
