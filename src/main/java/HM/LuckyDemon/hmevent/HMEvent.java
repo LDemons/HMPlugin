@@ -35,6 +35,10 @@ public abstract class HMEvent {
         return false;
     }
 
+    /** Al acabar por tiempo o por done() (no con /hm evento parar): castigos y finales. Va antes de end(). */
+    protected void finish() {
+    }
+
     protected void end() {
     }
 

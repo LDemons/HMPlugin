@@ -19,7 +19,14 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Creeper;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -81,15 +88,7 @@ final class EasyEvents {
                     @Override
                     protected void second(int elapsed) {
                         players().filter(p -> ThreadLocalRandom.current().nextInt(15) == 0)
-                                .forEach(p -> p.getWorld().spawn(p.getLocation(), Creeper.class, c -> {
-                                    c.setPowered(true);
-                                    c.getAttribute(Attribute.MAX_HEALTH).setBaseValue(1);
-                                    c.setHealth(1);
-                                    c.getPersistentDataContainer().set(new NamespacedKey(HMPlugin.getInstance(),
-                                            "skip_effects"), PersistentDataType.BYTE, (byte) 1);
-                                    c.getPersistentDataContainer().set(EventManager.EVENT_CREEPER,
-                                            PersistentDataType.BYTE, (byte) 1);
-                                }));
+                                .forEach(p -> creeper(p.getLocation()));
                     }
                 },
 
@@ -111,6 +110,11 @@ final class EasyEvents {
                     @Override
                     protected boolean done() {
                         return seen;
+                    }
+
+                    @Override
+                    protected void end() {
+                        seen = false; // si no, al volver a lanzarlo acababa al instante
                     }
                 },
 
@@ -171,7 +175,51 @@ final class EasyEvents {
                     protected void end() {
                         t = 0;
                     }
-                });
+                },
+
+                new HMEvent("paranoia", "Paranoia", "Durante 3 minutos todos tienen el efecto de Oscuridad.",
+                        HMEvent.EASY, 1, 24, 180) {
+                    @Override
+                    protected void second(int elapsed) {
+                        // se renueva cada segundo: la leche no sirve y los que entran tambien lo reciben
+                        players().forEach(p -> p.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, 60, 0,
+                                false, false, true)));
+                    }
+                },
+
+                new Ragdoll());
+    }
+
+    /** Ragdoll: cada golpe de un mob (o de su flecha) te lanza 5 veces mas lejos. */
+    private static final class Ragdoll extends HMEvent implements Listener {
+        Ragdoll() {
+            super("ragdoll", "Ragdoll", "Durante 3 minutos cada golpe de un mob te lanza 5 veces más lejos.",
+                    HMEvent.EASY, 1, 24, 180);
+        }
+
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+        public void onHit(EntityDamageByEntityEvent e) {
+            if (!EventManager.isActive(id) || !(e.getEntity() instanceof Player p)) return;
+            Entity d = e.getDamager();
+            if (!(d instanceof Mob || d instanceof Projectile pr && pr.getShooter() instanceof Mob)) return;
+            // el empujon del juego se aplica despues del evento: se multiplica al tick siguiente
+            Bukkit.getScheduler().runTask(HMPlugin.getInstance(), () -> {
+                Vector v = p.getVelocity();
+                p.setVelocity(new Vector(v.getX() * 5, Math.min(1.5, Math.max(0.4, v.getY() * 2.5)), v.getZ() * 5));
+            });
+        }
+    }
+
+    /** Creeper electrico de 1 de vida de los eventos (muere de un golpe: EventManager.onEventCreeperHit). */
+    static void creeper(Location at) {
+        at.getWorld().spawn(at, Creeper.class, c -> {
+            c.setPowered(true);
+            c.getAttribute(Attribute.MAX_HEALTH).setBaseValue(1);
+            c.setHealth(1);
+            c.getPersistentDataContainer().set(new NamespacedKey(HMPlugin.getInstance(), "skip_effects"),
+                    PersistentDataType.BYTE, (byte) 1);
+            c.getPersistentDataContainer().set(EventManager.EVENT_CREEPER, PersistentDataType.BYTE, (byte) 1);
+        });
     }
 
     /** Un bloque natural del techo sobre el jugador (con aire debajo y terreno encima) se cae y hace dano. */

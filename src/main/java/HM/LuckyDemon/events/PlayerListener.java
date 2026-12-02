@@ -1142,6 +1142,14 @@ public class PlayerListener implements Listener {
             attribute.addModifier(new org.bukkit.attribute.AttributeModifier(friendlyKey, -friendly,
                     org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER, org.bukkit.inventory.EquipmentSlotGroup.ANY));
         }
+        // Eventos de dificultad: corazones perdidos por un rato (sin bajar de 1 corazón)
+        NamespacedKey eventKey = new NamespacedKey(HMPlugin.getInstance(), "event_penalty");
+        attribute.removeModifier(eventKey);
+        double penalty = Math.min(HM.LuckyDemon.hmevent.EventPenalty.health(p), attribute.getValue() - 2.0);
+        if (penalty > 0) {
+            attribute.addModifier(new org.bukkit.attribute.AttributeModifier(eventKey, -penalty,
+                    org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER, org.bukkit.inventory.EquipmentSlotGroup.ANY));
+        }
         if (!p.isDead() && p.getHealth() > attribute.getValue()) {
             p.setHealth(attribute.getValue());
         }

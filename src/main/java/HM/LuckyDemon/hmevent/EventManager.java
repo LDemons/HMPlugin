@@ -105,7 +105,12 @@ public final class EventManager implements Listener {
         instance = this;
         file = new File(plugin.getDataFolder(), "events.yml");
         EasyEvents.all().forEach(e -> events.put(e.id, e));
+        MediumEvents.all().forEach(e -> events.put(e.id, e));
         HardEvents.all().forEach(e -> events.put(e.id, e));
+        // Los eventos con listeners propios (Ragdoll, Simon dice...) miran isActive en cada handler
+        events.values().forEach(e -> {
+            if (e instanceof Listener l) Bukkit.getPluginManager().registerEvents(l, plugin);
+        });
         load();
         new BukkitRunnable() {
             int t;
@@ -241,6 +246,7 @@ public final class EventManager implements Listener {
             a.elapsed++;
             a.ev.second(a.elapsed);
             if ((a.ev.seconds > 0 && a.elapsed >= a.ev.seconds) || a.ev.done()) {
+                a.ev.finish();
                 stop(a);
                 continue;
             }
@@ -249,6 +255,9 @@ public final class EventManager implements Listener {
             a.bar.name(MessageUtils.format("<red>" + a.ev.label(a.elapsed)));
             if (a.ev.seconds > 0) a.bar.progress(Math.max(0f, Math.min(1f, a.ev.progress(a.elapsed))));
         }
+
+        // Corazones de las penalizaciones: se devuelven solos al vencer
+        Bukkit.getOnlinePlayers().stream().filter(EventPenalty::has).forEach(PlayerListener::updateHealth);
 
         long now = System.currentTimeMillis();
         left.entrySet().removeIf(entry -> {

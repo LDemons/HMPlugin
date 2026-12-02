@@ -217,6 +217,21 @@ public class MainCommand implements CommandExecutor, TabCompleter {
         }
 
         // Medallas de Superviviente para repartir: por defecto una por jugador conectado con vidas
+        if (args[0].equalsIgnoreCase("corazones")) {
+            if (!player.isOp()) {
+                MessageUtils.send(player, "<red>No tienes permisos.");
+                return true;
+            }
+            Player target = args.length > 1 ? Bukkit.getPlayerExact(args[1]) : player;
+            if (target == null) {
+                MessageUtils.send(player, "<red>Ese jugador no está conectado.");
+                return true;
+            }
+            HM.LuckyDemon.hmevent.EventPenalty.clear(target);
+            MessageUtils.send(player, "<green>Corazones de eventos devueltos a " + target.getName() + ".");
+            return true;
+        }
+
         if (args[0].equalsIgnoreCase("medallas")) {
             if (!player.isOp()) {
                 MessageUtils.send(player, "<red>No tienes permisos.");
@@ -677,7 +692,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             // Sugerir subcomandos principales
             List<String> subcommands = Arrays.asList("day", "items", "awake", "mensaje", "lives", "resetlives",
                     "addlife", "reducestorm", "resetdifficulty", "resethealth", "netheriteArmor", "finalmsg",
-                    "beginning", "labyrinth", "evento", "infernal", "manzanas", "medallas", "timers", "slimes", "modulo", "stats");
+                    "beginning", "labyrinth", "evento", "infernal", "manzanas", "medallas", "corazones", "timers", "slimes", "modulo", "stats");
             return subcommands.stream()
                     .filter(sub -> sub.toLowerCase().startsWith(args[0].toLowerCase()))
                     .collect(Collectors.toList());
@@ -696,7 +711,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             }
 
             // Comandos que requieren nombre de jugador
-            if (subcommand.equals("resetlives") || subcommand.equals("addlife")) {
+            if (subcommand.equals("resetlives") || subcommand.equals("addlife") || subcommand.equals("corazones")) {
                 return Bukkit.getOnlinePlayers().stream()
                         .map(Player::getName)
                         .filter(name -> name.toLowerCase().startsWith(args[1].toLowerCase()))
