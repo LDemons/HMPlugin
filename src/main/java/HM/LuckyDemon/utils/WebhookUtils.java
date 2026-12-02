@@ -35,7 +35,7 @@ public class WebhookUtils {
 
         Bukkit.getScheduler().runTaskAsynchronously(HMPlugin.getInstance(), () -> {
             JsonObject json = new JsonObject();
-            json.addProperty("tipo", "player_death");
+            json.addProperty("tipo", remainingLives <= 0 ? "player_permadeath" : "player_death");
             json.addProperty("playerName", name);
             json.addProperty("playerUUID", uuid);
             json.addProperty("playerHeadUrl", "https://minotar.net/avatar/" + uuid + "/512.png");
