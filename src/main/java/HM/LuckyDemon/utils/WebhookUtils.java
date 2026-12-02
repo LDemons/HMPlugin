@@ -107,17 +107,28 @@ public class WebhookUtils {
     }
 
     public static void sendServerStatus(String status, boolean synchronous) {
+        // Datos del servidor: se leen en el hilo principal
+        int online = Bukkit.getOnlinePlayers().size();
+        int maxPlayers = Bukkit.getMaxPlayers();
+        String version = Bukkit.getMinecraftVersion();
+        String software = Bukkit.getName();
+
         if (synchronous) {
             // onDisable no admite tasks asíncronas
-            sendServerStatusSync(status);
+            sendServerStatusSync(status, online, maxPlayers, version, software);
         } else {
-            Bukkit.getScheduler().runTaskAsynchronously(HMPlugin.getInstance(), () -> sendServerStatusSync(status));
+            Bukkit.getScheduler().runTaskAsynchronously(HMPlugin.getInstance(),
+                    () -> sendServerStatusSync(status, online, maxPlayers, version, software));
         }
     }
 
-    private static void sendServerStatusSync(String status) {
+    private static void sendServerStatusSync(String status, int online, int maxPlayers, String version, String software) {
         JsonObject json = new JsonObject();
         json.addProperty("tipo", status);
+        json.addProperty("online", online);
+        json.addProperty("maxPlayers", maxPlayers);
+        json.addProperty("version", version);
+        json.addProperty("software", software);
 
         String error = postJson(webhookUrl(), json.toString());
         if (error == null) {
