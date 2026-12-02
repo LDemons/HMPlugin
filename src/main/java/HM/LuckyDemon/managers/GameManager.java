@@ -2,6 +2,7 @@ package HM.LuckyDemon.managers;
 
 import HM.LuckyDemon.HMPlugin;
 import HM.LuckyDemon.utils.MessageUtils;
+import HM.LuckyDemon.utils.WebhookUtils;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.GameRule;
@@ -128,6 +129,11 @@ public class GameManager {
 
         HMPlugin.getInstance().getDifficultyManager().setCurrentDay(day);
         Participants.checkEnd();
+
+        // Un solo aviso por dia real; el chequeo periodico solo llama a setDay cuando el dia cambia
+        if (day != previousDay) {
+            WebhookUtils.sendDayChange(day, HMPlugin.getInstance().getDifficultyManager().getDifficultyLevel());
+        }
 
         // Solo anunciar si es cambio manual
         if (!automatic) {

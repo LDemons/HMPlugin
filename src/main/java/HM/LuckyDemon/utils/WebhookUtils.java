@@ -4,104 +4,100 @@ import com.google.gson.JsonObject;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import HM.LuckyDemon.HMPlugin;
+import HM.LuckyDemon.beginning.BeginningManager;
+import HM.LuckyDemon.labyrinth.LabyrinthManager;
+import HM.LuckyDemon.managers.GameManager;
+import HM.LuckyDemon.managers.LivesManager;
 
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
+/**
+ * Envía todos los eventos del plugin a un único webhook de n8n, que decide
+ * el formato y el destino (Discord) según el campo "tipo" del body.
+ */
 public class WebhookUtils {
 
-    public static void sendHeartbeat() {
+    private static final int TIMEOUT_MS = 3000;
+
+    public static void sendDeathNotification(Player player, String deathCause, int remainingLives, int maxLives, String deathMessage) {
+        // Datos del jugador y del servidor: se leen en el hilo principal, no desde async
+        String name = player.getName();
+        String uuid = player.getUniqueId().toString();
+        int ping = player.getPing();
+        double tps = Math.round(Bukkit.getTPS()[0] * 100) / 100.0;
+        int day = GameManager.getInstance().getDay();
+        String world = player.getWorld().getName();
+        String dimension = dimensionName(world);
+
         Bukkit.getScheduler().runTaskAsynchronously(HMPlugin.getInstance(), () -> {
-            // Leer configuración
-            String baseUrl = HMPlugin.getInstance().getConfig().getString("discord_api.base_url");
-            String apiKey = HMPlugin.getInstance().getConfig().getString("discord_api.api_key");
-            if (apiKey == null || apiKey.isBlank()) {
-                return; // Sin api_key no hay bot configurado: evita un error en consola cada 15 s
-            }
+            JsonObject json = new JsonObject();
+            json.addProperty("tipo", remainingLives <= 0 ? "player_permadeath" : "player_death");
+            json.addProperty("playerName", name);
+            json.addProperty("playerUUID", uuid);
+            json.addProperty("playerHeadUrl", "https://minotar.net/avatar/" + uuid + "/512.png");
+            json.addProperty("deathCause", deathCause);
+            json.addProperty("remainingLives", remainingLives);
+            json.addProperty("maxLives", maxLives);
+            json.addProperty("deathMessage", deathMessage);
+            json.addProperty("day", day);
+            json.addProperty("world", world);
+            json.addProperty("dimension", dimension);
+            json.addProperty("ping", ping);
+            json.addProperty("tps", tps);
+            json.addProperty("timestamp", System.currentTimeMillis());
 
-            // Endpoint completo (ej: http://127.0.0.1:3000/status)
-            String fullUrl = baseUrl + "/status";
-
-            try {
-                URL url = new URL(fullUrl);
-                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-                conn.setConnectTimeout(3000);
-                conn.setReadTimeout(3000);
-                conn.setRequestMethod("POST");
-                conn.setRequestProperty("Content-Type", "application/json");
-                // CLAVE SECRETA: Se añade la cabecera X-API-KEY
-                conn.setRequestProperty("X-API-KEY", apiKey); 
-                conn.setDoOutput(true);
-
-                // No necesitamos enviar cuerpo (body) JSON para el status, 
-                // pero necesitamos abrir el output stream para que sea un POST válido
-                try (OutputStream os = conn.getOutputStream()) {
-                    os.write("{}".getBytes(StandardCharsets.UTF_8));
-                }
-
-                int responseCode = conn.getResponseCode();
-                if (responseCode == HttpURLConnection.HTTP_OK || responseCode == HttpURLConnection.HTTP_CREATED) {
-                    // Solo loguear si la conexión se establece por primera vez, para evitar spam
-                    // Bukkit.getLogger().info("Heartbeat enviado correctamente.");
-                } else {
-                    Bukkit.getLogger().warning("Error al enviar Heartbeat a Discord Bot: " + responseCode);
-                }
-
-                conn.disconnect();
-            } catch (Exception e) {
-                // Si la conexión falla (bot desconectado), se muestra el error.
-                Bukkit.getLogger().severe("Error al enviar Heartbeat: " + e.getMessage());
+            String error = postJson(webhookUrl(), json.toString());
+            if (error == null) {
+                Bukkit.getLogger().info("Notificación de muerte enviada correctamente para " + name);
+            } else {
+                Bukkit.getLogger().warning("Error al enviar notificación de muerte: " + error);
             }
         });
     }
 
-    public static void sendDeathNotification(Player player, String deathCause, int remainingLives, int maxLives, String deathMessage) {
+    public static void sendPlayerEvent(String tipo, Player player) {
+        // Leer datos del jugador en el hilo principal: no son seguros desde async
+        String name = player.getName();
+        String uuid = player.getUniqueId().toString();
+        int onlineCount = Bukkit.getOnlinePlayers().size();
+        int remainingLives = LivesManager.getInstance().getLives(player);
+        int maxLives = LivesManager.getInstance().getMaxLives();
+        int day = GameManager.getInstance().getDay();
+
         Bukkit.getScheduler().runTaskAsynchronously(HMPlugin.getInstance(), () -> {
-            try {
-                // Leer configuración del bot
-                String baseUrl = HMPlugin.getInstance().getConfig().getString("discord_api.base_url");
-                String apiKey = HMPlugin.getInstance().getConfig().getString("discord_api.api_key");
-                
-                // Endpoint para notificaciones de muerte
-                String fullUrl = baseUrl + "/player-death";
-                
-                URL url = new URL(fullUrl);
-                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-                conn.setConnectTimeout(3000);
-                conn.setReadTimeout(3000);
-                conn.setRequestMethod("POST");
-                conn.setRequestProperty("Content-Type", "application/json");
-                conn.setRequestProperty("X-API-KEY", apiKey);
-                conn.setDoOutput(true);
+            JsonObject json = new JsonObject();
+            json.addProperty("tipo", tipo);
+            json.addProperty("playerName", name);
+            json.addProperty("playerUUID", uuid);
+            json.addProperty("playerHeadUrl", "https://minotar.net/avatar/" + uuid + "/512.png");
+            json.addProperty("onlineCount", onlineCount);
+            json.addProperty("remainingLives", remainingLives);
+            json.addProperty("maxLives", maxLives);
+            json.addProperty("day", day);
+            json.addProperty("timestamp", System.currentTimeMillis());
 
-                JsonObject json = new JsonObject();
-                json.addProperty("playerName", player.getName());
-                json.addProperty("playerUUID", player.getUniqueId().toString());
-                json.addProperty("playerHeadUrl", "https://minotar.net/avatar/" + player.getUniqueId().toString() + "/512.png");
-                json.addProperty("deathCause", deathCause);
-                json.addProperty("remainingLives", remainingLives);
-                json.addProperty("maxLives", maxLives);
-                json.addProperty("deathMessage", deathMessage);
-                json.addProperty("timestamp", System.currentTimeMillis());
+            String error = postJson(webhookUrl(), json.toString());
+            if (error != null) {
+                Bukkit.getLogger().warning("Error al enviar " + tipo + ": " + error);
+            }
+        });
+    }
 
-                try (OutputStream os = conn.getOutputStream()) {
-                    byte[] input = json.toString().getBytes(StandardCharsets.UTF_8);
-                    os.write(input, 0, input.length);
-                }
+    public static void sendDayChange(int day, int difficultyLevel) {
+        Bukkit.getScheduler().runTaskAsynchronously(HMPlugin.getInstance(), () -> {
+            JsonObject json = new JsonObject();
+            json.addProperty("tipo", "dia");
+            json.addProperty("day", day);
+            json.addProperty("difficultyLevel", difficultyLevel);
+            json.addProperty("timestamp", System.currentTimeMillis());
 
-                int responseCode = conn.getResponseCode();
-                if (responseCode == HttpURLConnection.HTTP_OK || responseCode == HttpURLConnection.HTTP_CREATED) {
-                    Bukkit.getLogger().info("Notificación de muerte enviada correctamente para " + player.getName());
-                } else {
-                    Bukkit.getLogger().warning("Error al enviar notificación de muerte: " + responseCode);
-                }
-
-                conn.disconnect();
-            } catch (Exception e) {
-                Bukkit.getLogger().severe("Error al enviar notificación de muerte: " + e.getMessage());
-                e.printStackTrace();
+            String error = postJson(webhookUrl(), json.toString());
+            if (error != null) {
+                Bukkit.getLogger().warning("Error al enviar cambio de dia: " + error);
             }
         });
     }
@@ -111,47 +107,92 @@ public class WebhookUtils {
     }
 
     public static void sendServerStatus(String status, boolean synchronous) {
+        // Datos del servidor: se leen en el hilo principal
+        int online = Bukkit.getOnlinePlayers().size();
+        int maxPlayers = Bukkit.getMaxPlayers();
+        String version = Bukkit.getMinecraftVersion();
+        String software = Bukkit.getName();
+
         if (synchronous) {
-            // Ejecución síncrona para cuando el plugin se está deshabilitando
-            sendServerStatusSync(status);
+            // onDisable no admite tasks asíncronas
+            sendServerStatusSync(status, online, maxPlayers, version, software);
         } else {
-            // Ejecución asíncrona normal
-            Bukkit.getScheduler().runTaskAsynchronously(HMPlugin.getInstance(), () -> {
-                sendServerStatusSync(status);
-            });
+            Bukkit.getScheduler().runTaskAsynchronously(HMPlugin.getInstance(),
+                    () -> sendServerStatusSync(status, online, maxPlayers, version, software));
         }
     }
 
-    private static void sendServerStatusSync(String status) {
+    private static void sendServerStatusSync(String status, int online, int maxPlayers, String version, String software) {
+        JsonObject json = new JsonObject();
+        json.addProperty("tipo", status);
+        json.addProperty("online", online);
+        json.addProperty("maxPlayers", maxPlayers);
+        json.addProperty("version", version);
+        json.addProperty("software", software);
+        json.addProperty("serverVersion", Bukkit.getVersion());
+
+        String error = postJson(webhookUrl(), json.toString());
+        if (error == null) {
+            Bukkit.getLogger().info("Estado del servidor enviado: " + status);
+        } else {
+            Bukkit.getLogger().warning("Error al enviar estado del servidor: " + error);
+        }
+    }
+
+    private static String dimensionName(String world) {
+        return switch (world) {
+            case "world" -> "Overworld";
+            case "world_nether" -> "Nether";
+            case "world_the_end" -> "The End";
+            case BeginningManager.WORLD_NAME -> "The Beginning";
+            case LabyrinthManager.WORLD_NAME -> "The Labyrinth";
+            default -> world;
+        };
+    }
+
+    private static String webhookUrl() {
+        return HMPlugin.getInstance().getConfig().getString("discord_webhook");
+    }
+
+    /** POST de un JSON. Devuelve null si respondió 2xx, o el detalle del fallo (código + cuerpo). */
+    private static String postJson(String url, String body) {
+        if (url == null || url.isBlank()) {
+            return "discord_webhook vacío en config.yml";
+        }
+
+        HttpURLConnection conn = null;
         try {
-            String webhookUrl = HMPlugin.getInstance().getConfig().getString("server_status_webhook", "https://n8n.warevision.net/webhook-test/a3062da4-c838-48f8-b355-2a82065a798f");
-            
-            URL url = new URL(webhookUrl);
-            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-            conn.setConnectTimeout(3000); // sin timeout, el aviso de cierre puede colgar el apagado
-            conn.setReadTimeout(3000);
+            conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setConnectTimeout(TIMEOUT_MS);
+            conn.setReadTimeout(TIMEOUT_MS);
             conn.setRequestMethod("POST");
             conn.setRequestProperty("Content-Type", "application/json");
             conn.setDoOutput(true);
 
-            JsonObject json = new JsonObject();
-            json.addProperty("mensaje", status);
-
             try (OutputStream os = conn.getOutputStream()) {
-                byte[] input = json.toString().getBytes(StandardCharsets.UTF_8);
-                os.write(input, 0, input.length);
+                os.write(body.getBytes(StandardCharsets.UTF_8));
             }
 
-            int responseCode = conn.getResponseCode();
-            if (responseCode == HttpURLConnection.HTTP_OK || responseCode == HttpURLConnection.HTTP_CREATED) {
-                Bukkit.getLogger().info("Estado del servidor enviado: " + status);
-            } else {
-                Bukkit.getLogger().warning("Error al enviar estado del servidor: " + responseCode);
+            int code = conn.getResponseCode();
+            if (code == HttpURLConnection.HTTP_OK || code == HttpURLConnection.HTTP_CREATED) {
+                return null;
             }
-
-            conn.disconnect();
+            return code + " " + readBody(conn.getErrorStream());
         } catch (Exception e) {
-            Bukkit.getLogger().severe("Error al enviar estado del servidor: " + e.getMessage());
+            return e.getMessage() == null ? e.toString() : e.getMessage();
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private static String readBody(InputStream in) {
+        if (in == null) {
+            return "";
+        }
+        try (in) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).trim();
+        } catch (Exception e) {
+            return "";
         }
     }
 }

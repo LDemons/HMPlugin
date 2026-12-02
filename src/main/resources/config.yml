@@ -24,10 +24,7 @@ resource_pack:
   enabled: true
   port: 8124
 
-discord_api:
-  base_url: "https://bot.warevision.net"
-  api_key: ""
-  heartbeat_interval_secs: 15
-
-# Webhook para notificar el estado del servidor (abierto/cerrado)
-server_status_webhook: "https://n8n.warevision.net/webhook-test/a3062da4-c838-48f8-b355-2a82065a798f"
+# Webhook de n8n que recibe todos los eventos: abierto, cerrado y player_death.
+# No commitear la URL real: se configura en plugins/HMPlugin/config.yml del servidor.
+# El workflow decide el formato/destino segun el campo "tipo" del body.
+discord_webhook: ""
