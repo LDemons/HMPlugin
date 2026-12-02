@@ -89,6 +89,7 @@ public class PlayerListener implements Listener {
                 MessageUtils.send(p, "<red>Hay un evento de dificultad en curso: volverás al juego cuando termine.");
             } else revive(p);
         }
+        WebhookUtils.sendPlayerEvent("player_join", p);
     }
 
     // Muertos durante un evento de dificultad: esperan en espectador hasta que acabe, asi el mismo evento no mata
@@ -168,6 +169,10 @@ public class PlayerListener implements Listener {
         e.quitMessage(MessageUtils.format("<gray>[<red>-<gray>] <yellow>" + e.getPlayer().getName()));
         // Limpiar el registro cuando el jugador sale
         pvpMessageShown.remove(e.getPlayer().getUniqueId());
+        // Sin vidas ya se aviso con player_permadeath: no repetir el evento como leave
+        if (HM.LuckyDemon.managers.LivesManager.getInstance().getLives(e.getPlayer()) > 0) {
+            WebhookUtils.sendPlayerEvent("player_leave", e.getPlayer());
+        }
     }
 
     // Aplicar scoreboard de vida
@@ -968,17 +973,10 @@ public class PlayerListener implements Listener {
             e.deathMessage(headerMsg.append(Component.newline()).append(deathMsg));
         }
 
-        // Obtener causa de muerte
-        Component deathMessageComponent = e.deathMessage();
-        String deathCause = deathMessageComponent != null
-                ? net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
-                        .serialize(deathMessageComponent)
-                : "Causa desconocida";
-
         // Enviar al webhook
         WebhookUtils.sendDeathNotification(
                 player,
-                deathCause,
+                deathCauseText.isBlank() ? "Causa desconocida" : deathCauseText,
                 remainingLives,
                 livesManager.getMaxLives(),
                 customMessage != null ? customMessage : "");
