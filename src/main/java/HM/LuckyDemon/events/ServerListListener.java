@@ -55,14 +55,24 @@ public class ServerListListener implements Listener {
 
         var config = HMPlugin.getInstance().getConfig();
         String event = config.getString("last_event.name");
-        String eventLine = event == null ? "<green>ninguno todavía"
-                : "<green>" + event + " <gray>(" + ago(config.getLong("last_event.time")) + ")";
+        // La lista no se mueve (el cliente pide el MOTD una vez): si no cabe, "Evento:" y el nombre cortado con "..."
+        String label = "Último evento: ", eventLine = "<green>ninguno todavía";
+        if (event != null) {
+            String time = " (" + ago(config.getLong("last_event.time")) + ")";
+            if (EventManager.width(label + event + time, false) > MOTD_WIDTH) label = "Evento: ";
+            if (EventManager.width(label + event + time, false) > MOTD_WIDTH) {
+                while (event.length() > 1 && EventManager.width(label + event + "..." + time, false) > MOTD_WIDTH)
+                    event = event.substring(0, event.length() - 1);
+                event = event.stripTrailing() + "...";
+            }
+            eventLine = "<green>" + event + " <gray>" + time.trim();
+        }
 
         // Lo unico que se mueve en la lista: texto ofuscado (lo anima el cliente; el ping no se repite)
         String top = "<red><obf>a</obf> <dark_red><bold>HM</bold> <red><obf>a</obf> <dark_gray>· <#FFD700>Día "
                 + GameManager.getInstance().getDay()
                 + " <dark_gray>· <#FF8C00>Jugadores restantes: <white>" + alive;
-        e.motd(MessageUtils.format(center(top, 2) + "\n" + center("<gray>Último evento: " + eventLine, 0)));
+        e.motd(MessageUtils.format(center(top, 2) + "\n" + center("<gray>" + label + eventLine, 0)));
 
         List<ListedPlayerInfo> listed = e.getListedPlayers();
         listed.clear();
