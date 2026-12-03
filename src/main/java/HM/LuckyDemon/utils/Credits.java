@@ -527,6 +527,8 @@ public final class Credits implements Listener {
         for (SoundCategory c : SoundCategory.values()) if (c != SoundCategory.MASTER) p.stopSound(c);
     }
 
+    private static final java.util.Map<World, Boolean> locatorBar = new java.util.HashMap<>();
+
     private static void enter(Player p) {
         if (!p.getPersistentDataContainer().has(returnKey)) {
             Location l = p.getLocation();
@@ -535,6 +537,11 @@ public final class Credits implements Listener {
                     p.getGameMode().name()));
         }
         watching.add(p.getUniqueId());
+        // Sin la barra de localizacion (puntos de los jugadores) en el centro de la pantalla
+        if (locatorBar.isEmpty()) for (World w : Bukkit.getWorlds()) {
+            locatorBar.put(w, Boolean.TRUE.equals(w.getGameRuleValue(org.bukkit.GameRule.LOCATOR_BAR)));
+            w.setGameRule(org.bukkit.GameRule.LOCATOR_BAR, false);
+        }
         p.setGameMode(GameMode.SPECTATOR);
         p.setPlayerWeather(org.bukkit.WeatherType.CLEAR); // sin lluvia ni su ruido (Death Train)
     }
@@ -542,6 +549,8 @@ public final class Credits implements Listener {
     private static void restoreAll() {
         for (Player p : Bukkit.getOnlinePlayers()) restore(p);
         watching.clear();
+        locatorBar.forEach((w, v) -> w.setGameRule(org.bukkit.GameRule.LOCATOR_BAR, v));
+        locatorBar.clear();
         if (camera != null) camera.remove();
         camera = null;
     }
@@ -696,7 +705,7 @@ public final class Credits implements Listener {
                         Component.text().append(text("De ", NamedTextColor.WHITE, false))
                                 .append(text("ElRichMC", NamedTextColor.GRAY, false)).build(),
                         surface(over, x, z), 25, 14, 0, false, false),
-                new Card(text("Server Hosteado Por:", NamedTextColor.GREEN, false), text("Palgato", NamedTextColor.GRAY, false),
+                new Card(text("Server Hosteado Por:", NamedTextColor.GREEN, false), text("palgato", NamedTextColor.GRAY, false),
                         surface(over, x + 80, z), 20, 10, 0, false, false),
                 new Card(text("Con la ayuda de", NamedTextColor.GOLD, false),
                         Component.text().append(text("Pelaoordinario", NamedTextColor.GRAY, false))
