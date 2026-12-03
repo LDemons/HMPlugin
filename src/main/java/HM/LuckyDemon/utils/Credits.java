@@ -701,9 +701,10 @@ public final class Credits implements Listener {
         Location spawn = over.getSpawnLocation();
         int x = spawn.getBlockX(), z = spawn.getBlockZ();
         return List.of(
-                new Card(text("Permadeath", NamedTextColor.RED, false),
-                        Component.text().append(text("Server inspirado en la serie de ", NamedTextColor.WHITE, false))
-                                .append(text("ElRichMC", NamedTextColor.GRAY, false)).build(),
+                // La frase arriba (titulo con letra chica) y "Permadeath" abajo (subtitulo con letra grande)
+                new Card(Component.text().append(scaled("Server inspirado en la serie de ", NamedTextColor.WHITE, true))
+                        .append(scaled("ElRichMC", NamedTextColor.GRAY, true)).build(),
+                        scaled("Permadeath", NamedTextColor.RED, false),
                         surface(over, x, z), 25, 14, 0, false, false),
                 new Card(text("Server Hosteado Por:", NamedTextColor.GREEN, false), text("palgato", NamedTextColor.GRAY, false),
                         surface(over, x + 80, z), 20, 10, 0, false, false),
@@ -776,6 +777,20 @@ public final class Credits implements Listener {
         }
         return Component.text().append(text(head, NamedTextColor.RED, false))
                 .append(text(line, NamedTextColor.GRAY, false)).build();
+    }
+
+    /** Texto con la fuente del juego a la mitad (small) o al doble, de generar_pack.py; solo ASCII. */
+    private static Component scaled(String s, NamedTextColor color, boolean small) {
+        StringBuilder b = new StringBuilder();
+        for (char c : s.toCharArray()) {
+            b.append(c);
+            if (c == ' ') continue;
+            var sprite = org.bukkit.map.MinecraftFont.Font.getChar(c);
+            int w = sprite == null ? 5 : sprite.getWidth();
+            // El juego avanza int(0.5 + ancho * escala) + 1: sobra 1 (ancho impar) o 0.5 a la mitad y falta 1 al doble
+            b.append(small ? (w % 2 == 1 ? '' : '') : '');
+        }
+        return Component.text(b.toString(), color).font(Key.key("hmplugin", small ? "credits_small" : "credits_big"));
     }
 
     private static Component text(String s, NamedTextColor color, boolean bold) {

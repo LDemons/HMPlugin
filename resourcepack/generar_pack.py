@@ -450,6 +450,18 @@ def build_pack(frames, out_zip):
            "chars": [chr(0xE500 + i)]} for i in range(3)],
         {"type": "space", "advances": {chr(0xE503): -1, chr(0xE504): 2}}]})
 
+    # Fuente del juego a la mitad y al doble (Credits.scaled): en la tarjeta de Permadeath la frase va arriba en el
+    # titulo (x4) pero chica, y "Permadeath" abajo en el subtitulo (x2) pero grande. Los espacios E610-E612 corrigen el
+    # avance que el juego redondea al escalar el bitmap. Top del glifo = y + 7 - ascent (sin escalar)
+    ascii_chars = ["\0" * 16] * 2 + [" !\"#$%&'()*+,-./", "0123456789:;<=>?", "@ABCDEFGHIJKLMNO",
+                                     "PQRSTUVWXYZ[\\]^_", "`abcdefghijklmno", "pqrstuvwxyz{|}~\0"] + ["\0" * 16] * 8
+    for name, height, ascent, spaces in [("credits_small", 4, 4, {" ": 2, chr(0xE610): -1, chr(0xE611): -0.5}),
+                                         ("credits_big", 16, 14, {" ": 8, chr(0xE612): 1})]:
+        put(f"assets/{NAMESPACE}/font/{name}.json", {"providers": [
+            {"type": "space", "advances": spaces},
+            {"type": "bitmap", "file": "minecraft:font/ascii.png", "ascent": ascent, "height": height,
+             "chars": ascii_chars}]})
+
     # Pantalla negra de los creditos (Credits.java, cortes de camara): 1024x256 unidades, x4 del titulo tapa todo
     buf = BytesIO()
     Image.new("RGBA", (64, 16), (0, 0, 0, 255)).save(buf, "PNG")
