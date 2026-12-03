@@ -296,29 +296,38 @@ final class MediumEvents {
     }
 
     /**
-     * Creepers de 1 de vida como El coño mio; a los 2 min se anuncia la segunda parte como otro evento y los
-     * jugadores se cambian de lugar cada 20 s los 3 min que quedan.
+     * Creepers de 1 de vida como El coño mio; a los 2 min vuelve a girar la tragamonedas con la segunda parte, como
+     * otro evento, y al cerrarse los jugadores se cambian de lugar cada 20 s hasta el final.
      */
     private static final class Swap extends HMEvent {
         private static final int SWAP_FROM = 120, SWAP_EVERY = 20;
         private static final String PART2 = "Los jugadores cambiarán de lugar al azar con otros jugadores durante "
                 + "los próximos 3 minutos.";
+        private boolean part2;
 
         Swap() {
             super("intercambio", "El coño mio 2", "Durante 5 minutos aparecerán creepers eléctricos con 1 de vida "
                     + "en la posición de los jugadores.", MEDIUM, 30, 39, 300); // la segunda parte se anuncia aparte
         }
 
+        // tras reiniciar el server se pierde part2: pasado el giro cuenta como empezada
+        private boolean part2(int elapsed) {
+            return part2 || elapsed > SWAP_FROM + 30;
+        }
+
         @Override
         protected String description(int elapsed) {
-            return elapsed < SWAP_FROM ? description : description + " " + PART2;
+            return part2(elapsed) ? description + " " + PART2 : description;
         }
 
         @Override
         protected void second(int elapsed) {
-            if (ThreadLocalRandom.current().nextInt(15) == 0) players().forEach(p -> EasyEvents.creeper(p.getLocation()));
-            if (elapsed == SWAP_FROM) EventSlot.announce(null, name, PART2);
-            if (elapsed <= SWAP_FROM || elapsed % SWAP_EVERY != 0) return;
+            if (EasyEvents.creeperRoll(elapsed, seconds)) players().forEach(p -> EasyEvents.creeper(p.getLocation()));
+            if (elapsed == SWAP_FROM && !EventSlot.spin(null, name, PART2, () -> part2 = EventManager.isActive(id))) {
+                EventSlot.announce(null, name, PART2); // ya giraba otra: solo el anuncio
+                part2 = true;
+            }
+            if (!part2(elapsed) || elapsed % SWAP_EVERY != 0) return;
             List<Player> list = new ArrayList<>(players().toList());
             if (list.size() < 2) return;
             Collections.shuffle(list);
@@ -329,6 +338,11 @@ final class MediumEvents {
                 p.teleport(at.get((i + 1) % list.size()));
                 p.playSound(p.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 1f, 1f);
             }
+        }
+
+        @Override
+        protected void end() {
+            part2 = false;
         }
     }
 

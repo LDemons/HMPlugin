@@ -93,6 +93,7 @@ public final class EventManager implements Listener {
         final BossBar bar;
         int elapsed;
         int fade = -1; // ticks de fade del recordatorio; -1 = todavia no sale
+        String desc; // descripcion que muestra el recordatorio (cambia en las segundas partes)
 
         Active(HMEvent ev, int elapsed) {
             this.ev = ev;
@@ -246,7 +247,6 @@ public final class EventManager implements Listener {
         for (Active a : List.copyOf(active.values())) {
             a.elapsed++;
             a.ev.second(a.elapsed);
-            if (!a.ev.description(a.elapsed).equals(a.ev.description(a.elapsed - 1))) reminderDirty = true;
             if ((a.ev.seconds > 0 && a.elapsed >= a.ev.seconds) || a.ev.done()) {
                 a.ev.finish();
                 stop(a);
@@ -300,6 +300,11 @@ public final class EventManager implements Listener {
     private void updateReminder() {
         boolean changed = reminderDirty;
         for (Active a : active.values()) {
+            String d = a.ev.description(a.elapsed);
+            if (!d.equals(a.desc)) {
+                a.desc = d;
+                changed = true;
+            }
             if (a.fade >= 0 && a.fade < FADE_TICKS) {
                 a.fade++;
                 changed = true;
@@ -315,7 +320,7 @@ public final class EventManager implements Listener {
             if (line > 0) line++; // linea en blanco entre eventos
             int alpha = 255 * a.fade / FADE_TICKS;
             List<String> lines = new ArrayList<>(List.of(a.ev.name));
-            lines.addAll(wrap(a.ev.description(a.elapsed)));
+            lines.addAll(wrap(a.desc));
             int box = width(a.ev.name, true);
             for (String l : lines.subList(1, lines.size())) box = Math.max(box, width(l, false));
             int blocks = (box + 4 + 8) / 9; // fondo de bloques de 9 con 2 de margen a cada lado

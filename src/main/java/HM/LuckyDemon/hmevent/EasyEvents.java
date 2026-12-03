@@ -88,7 +88,7 @@ final class EasyEvents {
                     @Override
                     protected void second(int elapsed) {
                         // un solo sorteo: a todos les sale a la vez
-                        if (ThreadLocalRandom.current().nextInt(15) == 0) players().forEach(p -> creeper(p.getLocation()));
+                        if (creeperRoll(elapsed, seconds)) players().forEach(p -> creeper(p.getLocation()));
                     }
                 },
 
@@ -208,6 +208,12 @@ final class EasyEvents {
                 p.setVelocity(new Vector(v.getX() * 5, Math.min(1.5, Math.max(0.4, v.getY() * 2.5)), v.getZ() * 5));
             });
         }
+    }
+
+    /** Sorteo de creeper de cada segundo: de 1/15 al empezar a 1/6 al final (mas creepers cuanto menos queda). */
+    static boolean creeperRoll(int elapsed, int seconds) {
+        double t = Math.min(1, elapsed / (double) seconds);
+        return ThreadLocalRandom.current().nextDouble() < 1 / 15.0 + (1 / 6.0 - 1 / 15.0) * t;
     }
 
     /** Creeper electrico de 1 de vida de los eventos (muere de un golpe: EventManager.onEventCreeperHit). */
