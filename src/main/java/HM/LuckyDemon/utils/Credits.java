@@ -1,5 +1,6 @@
 package HM.LuckyDemon.utils;
 
+import HM.LuckyDemon.hmevent.EventManager;
 import HM.LuckyDemon.HMPlugin;
 import HM.LuckyDemon.beginning.BeginningManager;
 import HM.LuckyDemon.labyrinth.LabyrinthManager;
@@ -691,8 +692,8 @@ public final class Credits implements Listener {
     // Ultimas tomas: suben sobre 0 0 (las dos ultimas de la lista, order las deja al final)
     private static List<Card> endCards() {
         Location zero = surface(Bukkit.getWorlds().get(0), 0, 0);
-        return List.of(new Card(text("Creado por LDemons", NamedTextColor.DARK_RED, true), Component.empty(), zero, 20, 8, 60, false, false),
-                new Card(text("Infinitas gracias por jugar", NamedTextColor.GOLD, true), Component.empty(), zero, 20, 68, 60, false, false));
+        return List.of(new Card(text("Creado por LDemons", NamedTextColor.DARK_RED, false), Component.empty(), zero, 20, 8, 60, false, false),
+                new Card(text("Infinitas gracias", NamedTextColor.GOLD, true), text("por jugar", NamedTextColor.GOLD, false), zero, 20, 68, 60, false, false));
     }
 
     /** Despues de HM: inspiracion, host y ayuda (siempre, tambien en la prueba). */
@@ -700,9 +701,8 @@ public final class Credits implements Listener {
         Location spawn = over.getSpawnLocation();
         int x = spawn.getBlockX(), z = spawn.getBlockZ();
         return List.of(
-                new Card(Component.text().append(text("Un Server Inspirado en ", NamedTextColor.WHITE, false))
-                        .append(text("Permadeath", NamedTextColor.RED, false)).build(),
-                        Component.text().append(text("De ", NamedTextColor.WHITE, false))
+                new Card(text("Permadeath", NamedTextColor.RED, false),
+                        Component.text().append(text("Server inspirado en la serie de ", NamedTextColor.WHITE, false))
                                 .append(text("ElRichMC", NamedTextColor.GRAY, false)).build(),
                         surface(over, x, z), 25, 14, 0, false, false),
                 new Card(text("Server Hosteado Por:", NamedTextColor.GREEN, false), text("palgato", NamedTextColor.GRAY, false),
@@ -764,9 +764,18 @@ public final class Credits implements Listener {
         return Bukkit.getWorlds().stream().filter(w -> w.getEnvironment() == env).findFirst().orElse(null);
     }
 
+    // El titulo se ve a x4 y el subtitulo a x2: con escala de interfaz 4 en 1080p caben ~120 y ~240 px de texto
+    private static final int SUB_MAX = 220;
+
     private static Component deathLine(Object day, Object msg) {
-        return Component.text().append(text("Día " + day, NamedTextColor.RED, false))
-                .append(text(" · " + msg, NamedTextColor.GRAY, false)).build();
+        String line = " · " + msg, head = "Día " + day;
+        if (EventManager.width(head + line, false) > SUB_MAX) {
+            while (line.length() > 4 && EventManager.width(head + line + "...", false) > SUB_MAX)
+                line = line.substring(0, line.length() - 1);
+            line = line.stripTrailing() + "...";
+        }
+        return Component.text().append(text(head, NamedTextColor.RED, false))
+                .append(text(line, NamedTextColor.GRAY, false)).build();
     }
 
     private static Component text(String s, NamedTextColor color, boolean bold) {
@@ -778,11 +787,11 @@ public final class Credits implements Listener {
         Player online = p.getPlayer();
         ObjectContents head = online != null && online.getPlayerProfile().hasTextures()
                 ? ObjectContents.playerHead(online) : ObjectContents.playerHead(p.getName());
-        return Component.text().append(Component.object(head)).append(text(" " + p.getName(), color, true)).build();
+        return Component.text().append(Component.object(head)).append(text(" " + p.getName(), color, false)).build();
     }
 
     private static Component fakeHead(String name, NamedTextColor color) {
-        return Component.text().append(Component.object(ObjectContents.playerHead(name))).append(text(" " + name, color, true)).build();
+        return Component.text().append(Component.object(ObjectContents.playerHead(name))).append(text(" " + name, color, false)).build();
     }
 
     // Fuegos artificiales que estallan al momento delante de la camara (los que miran estan en espectador: no les dana)
