@@ -1,6 +1,7 @@
 package HM.LuckyDemon.hmevent;
 
 import HM.LuckyDemon.HMPlugin;
+import HM.LuckyDemon.utils.EventSlot;
 import HM.LuckyDemon.utils.MessageUtils;
 import com.destroystokyo.paper.event.player.PlayerJumpEvent;
 import net.kyori.adventure.text.Component;
@@ -294,21 +295,30 @@ final class MediumEvents {
         }
     }
 
-    /** Creepers de 1 de vida como El coño mio; desde el minuto 3 los jugadores se cambian de lugar cada 20 s. */
+    /**
+     * Creepers de 1 de vida como El coño mio; a los 2 min se anuncia la segunda parte como otro evento y los
+     * jugadores se cambian de lugar cada 20 s los 3 min que quedan.
+     */
     private static final class Swap extends HMEvent {
-        private static final int SWAP_FROM = 180, SWAP_EVERY = 20;
+        private static final int SWAP_FROM = 120, SWAP_EVERY = 20;
+        private static final String PART2 = "Los jugadores cambiarán de lugar al azar con otros jugadores durante "
+                + "los próximos 3 minutos.";
 
         Swap() {
             super("intercambio", "El coño mio 2", "Durante 5 minutos aparecerán creepers eléctricos con 1 de vida "
-                    + "en la posición de los jugadores. Desde el minuto 3 los jugadores cambian de lugar entre ellos.",
-                    MEDIUM, 30, 39, 300);
+                    + "en la posición de los jugadores.", MEDIUM, 30, 39, 300); // la segunda parte se anuncia aparte
+        }
+
+        @Override
+        protected String description(int elapsed) {
+            return elapsed < SWAP_FROM ? description : description + " " + PART2;
         }
 
         @Override
         protected void second(int elapsed) {
-            players().filter(p -> ThreadLocalRandom.current().nextInt(15) == 0)
-                    .forEach(p -> EasyEvents.creeper(p.getLocation()));
-            if (elapsed < SWAP_FROM || elapsed % SWAP_EVERY != 0) return;
+            if (ThreadLocalRandom.current().nextInt(15) == 0) players().forEach(p -> EasyEvents.creeper(p.getLocation()));
+            if (elapsed == SWAP_FROM) EventSlot.announce(null, name, PART2);
+            if (elapsed <= SWAP_FROM || elapsed % SWAP_EVERY != 0) return;
             List<Player> list = new ArrayList<>(players().toList());
             if (list.size() < 2) return;
             Collections.shuffle(list);

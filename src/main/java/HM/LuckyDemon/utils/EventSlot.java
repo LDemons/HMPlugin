@@ -101,20 +101,25 @@ public final class EventSlot {
                 HMPlugin.getInstance().getConfig().set("last_event.name", name);
                 HMPlugin.getInstance().getConfig().set("last_event.time", System.currentTimeMillis());
                 HMPlugin.getInstance().saveConfig();
-                sound(Sound.ENTITY_ELDER_GUARDIAN_CURSE, 1.0f, 0.6f);
-                sound(Sound.ENTITY_WITHER_SPAWN, 0.5f, 0.5f);
-                Bukkit.getServer().sendActionBar(MessageUtils.format("<dark_red><bold>EVENTO DE DIFICULTAD</bold> <red><italic>"
-                        + name));
-                // Titulo: cabeza del jugador (si el evento es suyo) y nombre en cursiva
-                Component title = MessageUtils.format("<red><bold><italic>" + name);
-                if (owner != null) title = head(owner).append(Component.space()).append(title);
-                String line = "<dark_red><strikethrough>" + " ".repeat(50) + "</strikethrough>";
-                Bukkit.broadcast(MessageUtils.format(line + "\n<dark_red><bold>EVENTO DE DIFICULTAD</bold>\n")
-                        .append(title)
-                        .append(MessageUtils.format("\n<gray>" + description + "\n" + line)));
+                announce(owner, name, description);
             }
         }.runTaskTimer(HMPlugin.getInstance(), 0L, 1L);
         return true;
+    }
+
+    /** Sonidos, barra de accion y cuadro del chat del evento (tambien para segundas partes, sin tragamonedas). */
+    public static void announce(String owner, String name, String description) {
+        sound(Sound.ENTITY_ELDER_GUARDIAN_CURSE, 1.0f, 0.6f);
+        sound(Sound.ENTITY_WITHER_SPAWN, 0.5f, 0.5f);
+        Bukkit.getServer().sendActionBar(MessageUtils.format("<dark_red><bold>EVENTO DE DIFICULTAD</bold> <red><italic>"
+                + name));
+        // Titulo: cabeza del jugador (si el evento es suyo) y nombre en cursiva
+        Component title = MessageUtils.format("<red><bold><italic>" + name);
+        if (owner != null) title = head(owner).append(Component.space()).append(title);
+        String line = "<dark_red><strikethrough>" + " ".repeat(50) + "</strikethrough>";
+        Bukkit.broadcast(MessageUtils.format(line + "\n<dark_red><bold>EVENTO DE DIFICULTAD</bold>\n")
+                .append(title)
+                .append(MessageUtils.format("\n<gray>" + description + "\n" + line)));
     }
 
     // Marco, vuelta al inicio y los tres simbolos en sus ventanas; el ancho total es el del marco (queda centrado)

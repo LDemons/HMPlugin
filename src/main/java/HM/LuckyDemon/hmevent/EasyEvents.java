@@ -87,8 +87,8 @@ final class EasyEvents {
                         + "con 1 de vida en la posición de los jugadores.", HMEvent.EASY, 10, 24, 300) {
                     @Override
                     protected void second(int elapsed) {
-                        players().filter(p -> ThreadLocalRandom.current().nextInt(15) == 0)
-                                .forEach(p -> creeper(p.getLocation()));
+                        // un solo sorteo: a todos les sale a la vez
+                        if (ThreadLocalRandom.current().nextInt(15) == 0) players().forEach(p -> creeper(p.getLocation()));
                     }
                 },
 

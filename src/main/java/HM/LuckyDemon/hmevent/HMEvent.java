@@ -42,6 +42,11 @@ public abstract class HMEvent {
     protected void end() {
     }
 
+    /** Descripcion del recordatorio de arriba a la izquierda (puede cambiar, como en las segundas partes). */
+    protected String description(int elapsed) {
+        return description;
+    }
+
     /** Lo que queda de la barra de jefe (1 a 0). */
     protected float progress(int elapsed) {
         return 1f - elapsed / (float) seconds;
