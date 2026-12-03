@@ -128,7 +128,10 @@ public final class Credits implements Listener {
                     resumes.put(name, parts);
                 }
                 put(zip, "assets/hmplugin/sounds.json", sounds.append('}').toString().getBytes(StandardCharsets.UTF_8));
-                put(zip, "pack.mcmeta", ("{\"pack\":{\"description\":\"HM: musica de los creditos\",\"pack_format\":46,"
+                try (java.io.InputStream icon = HMPlugin.getInstance().getResource("server-icon.png")) {
+                    if (icon != null) put(zip, "pack.png", icon.readAllBytes());
+                }
+                put(zip, "pack.mcmeta",("{\"pack\":{\"description\":\"HM: musica de los creditos\",\"pack_format\":46,"
                         + "\"supported_formats\":[46,999],\"min_format\":46,\"max_format\":999}}").getBytes(StandardCharsets.UTF_8));
             }
             pack = bytes.toByteArray();

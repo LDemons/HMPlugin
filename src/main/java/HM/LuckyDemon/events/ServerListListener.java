@@ -6,7 +6,9 @@ import HM.LuckyDemon.managers.Participants;
 import HM.LuckyDemon.utils.MessageUtils;
 import com.destroystokyo.paper.event.server.PaperServerListPingEvent;
 import com.destroystokyo.paper.event.server.PaperServerListPingEvent.ListedPlayerInfo;
+import HM.LuckyDemon.hmevent.EventManager;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.event.EventHandler;
@@ -57,10 +59,10 @@ public class ServerListListener implements Listener {
                 : "<green>" + event + " <gray>(" + ago(config.getLong("last_event.time")) + ")";
 
         // Lo unico que se mueve en la lista: texto ofuscado (lo anima el cliente; el ping no se repite)
-        e.motd(MessageUtils.format("<red><obf>a</obf> <dark_red><bold>HM</bold> <red><obf>a</obf> <dark_gray>· <#FFD700>Día "
+        String top = "<red><obf>a</obf> <dark_red><bold>HM</bold> <red><obf>a</obf> <dark_gray>· <#FFD700>Día "
                 + GameManager.getInstance().getDay()
-                + " <dark_gray>· <#FF8C00>Jugadores restantes: <white>" + alive
-                + "\n<gray>Último evento: " + eventLine));
+                + " <dark_gray>· <#FF8C00>Jugadores restantes: <white>" + alive;
+        e.motd(MessageUtils.format(center(top, 2) + "\n" + center("<gray>Último evento: " + eventLine, 0)));
 
         List<ListedPlayerInfo> listed = e.getListedPlayers();
         listed.clear();
@@ -71,6 +73,16 @@ public class ServerListListener implements Listener {
             listed.add(new ListedPlayerInfo(LegacyComponentSerializer.legacySection().serialize(MessageUtils.format(line)),
                     p.getUniqueId()));
         }
+    }
+
+    // El cliente corta el MOTD a 271 px (fila de 305 menos el icono); se centra con espacios de 4 px
+    private static final int MOTD_WIDTH = 271;
+
+    /** boldExtra: pixeles de mas por las letras en negrita de la linea. */
+    private static String center(String line, int boldExtra) {
+        String plain = PlainTextComponentSerializer.plainText().serialize(MessageUtils.format(line));
+        int pad = (MOTD_WIDTH - EventManager.width(plain, false) - boldExtra) / 2;
+        return " ".repeat(Math.max(0, Math.round(pad / 4f))) + line;
     }
 
     private static String ago(long time) {

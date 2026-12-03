@@ -12,6 +12,7 @@ import org.bukkit.ChunkSnapshot;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
@@ -659,7 +660,6 @@ final class MediumEvents {
     /** Un jugador lleva una TNT encendida en la cabeza; se pasa pegando a otro. A los 60 s explota. */
     private static final class HotPotato extends HMEvent implements Listener {
         private static final int PASS_COOLDOWN = 20; // ticks: no se puede devolver al instante
-        private static final float POWER = 4;
         private UUID holder;
         private TNTPrimed tnt;
         private int lastPass = -PASS_COOLDOWN;
@@ -723,7 +723,9 @@ final class MediumEvents {
             Player p = holder();
             if (p == null) return;
             Location at = p.getLocation();
-            at.getWorld().createExplosion(at, POWER, false, true); // sin origen: si no, al que la lleva no le hace dano
+            // Solo el efecto y el sonido: no rompe nada ni hace dano (Nacho); el castigo son los corazones
+            at.getWorld().spawnParticle(Particle.EXPLOSION_EMITTER, at, 1);
+            at.getWorld().playSound(at, Sound.ENTITY_GENERIC_EXPLODE, 4f, 0.8f);
             Bukkit.getServer().sendActionBar(MessageUtils.format("<red>" + p.getName() + " se quedó con la papa caliente."));
             EventPenalty.add(p, 3, System.currentTimeMillis() + EventPenalty.HOUR,
                     "Te explotó la papa caliente: 3 corazones menos durante 1 hora.");

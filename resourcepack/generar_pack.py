@@ -467,6 +467,8 @@ def build_pack(frames, out_zip):
         providers.append({"type": "bitmap", "file": f"{NAMESPACE}:font/{name}",
                           "ascent": FONT_HEIGHT // 2 - 3, "height": FONT_HEIGHT, "chars": [chr(FIRST_CHAR + i)]})
     files[f"assets/{NAMESPACE}/font/heart.json"] = json.dumps({"providers": providers}, indent=2).encode()
+    # Icono del pack en el menu de paquetes: el mismo de la lista de servidores
+    files["pack.png"] = (Path(__file__).parent.parent / "src/main/resources/server-icon.png").read_bytes()
     files["pack.mcmeta"] = json.dumps({"pack": {
         "description": "HMPlugin",
         "pack_format": 46, "supported_formats": [46, 999],

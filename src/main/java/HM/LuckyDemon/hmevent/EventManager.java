@@ -361,9 +361,10 @@ public final class EventManager implements Listener {
     }
 
     // Ancho en la fuente del juego (MinecraftFont es la de los mapas: mismos anchos); negrita +1 por letra
-    private static int width(String s, boolean bold) {
+    public static int width(String s, boolean bold) {
         int w = 0;
         for (char c : s.toCharArray()) {
+            if (c == '·') { w += 3 + (bold ? 1 : 0); continue; } // no esta en la fuente de los mapas
             MapFont.CharacterSprite sprite = MinecraftFont.Font.getChar(c);
             w += (sprite == null ? 5 : sprite.getWidth()) + 1 + (bold ? 1 : 0);
         }
