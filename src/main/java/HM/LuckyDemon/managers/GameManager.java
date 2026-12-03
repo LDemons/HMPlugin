@@ -229,6 +229,7 @@ public class GameManager {
     }
 
     public void showInfo(Player player) {
+        if (HM.LuckyDemon.utils.Credits.running()) return;
         World world = player.getWorld();
 
         String weatherStatus = "";

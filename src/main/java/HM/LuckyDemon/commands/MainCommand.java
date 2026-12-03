@@ -65,7 +65,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             MessageUtils.send(player,
                     "<yellow>/hm participantes [add|quitar <jugador>] <white>- Jugadores que cuentan para el final <gray>(Solo OP)");
             MessageUtils.send(player,
-                    "<yellow>/hm creditos [cancion|parar] <white>- Lanza los créditos finales <gray>(Solo OP)");
+                    "<yellow>/hm creditos [prueba] [cancion] | parar <white>- Lanza los créditos finales; prueba = con 10 jugadores inventados <gray>(Solo OP)");
             MessageUtils.send(player,
                     "<yellow>/hm evento [id|parar] <white>- Lanza un evento de dificultad (al azar o ese) o acaba los activos <gray>(Solo OP)");
             return true;
@@ -230,8 +230,10 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                 MessageUtils.send(player, "<yellow>Créditos parados.");
                 return true;
             }
-            String song = args.length > 1 ? args[1].toLowerCase() : HM.LuckyDemon.utils.Credits.DEFAULT_SONG;
-            if (!HM.LuckyDemon.utils.Credits.start(song)) {
+            boolean test = args.length > 1 && args[1].equalsIgnoreCase("prueba");
+            int at = test ? 2 : 1;
+            String song = args.length > at ? args[at].toLowerCase() : HM.LuckyDemon.utils.Credits.DEFAULT_SONG;
+            if (!HM.LuckyDemon.utils.Credits.start(song, test)) {
                 MessageUtils.send(player, "<red>No hay canción \"" + song + "\". Disponibles: "
                         + HM.LuckyDemon.utils.Credits.songs() + " <gray>(.ogg en plugins/HMPlugin/creditos, reiniciar al cambiarlos)");
             }
@@ -765,6 +767,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             if (subcommand.equals("creditos") && sender.isOp()) {
                 List<String> opts = new ArrayList<>(HM.LuckyDemon.utils.Credits.songs());
                 opts.add("parar");
+                opts.add("prueba");
                 return opts.stream().filter(s -> s.startsWith(args[1].toLowerCase())).collect(Collectors.toList());
             }
             if (subcommand.equals("participantes") && sender.isOp()) {
@@ -828,6 +831,10 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             if (subcommand.equals("participantes") && sender.isOp()) {
                 return Arrays.stream(Bukkit.getOfflinePlayers()).map(org.bukkit.OfflinePlayer::getName)
                         .filter(n -> n != null && n.toLowerCase().startsWith(args[2].toLowerCase()))
+                        .collect(Collectors.toList());
+            }
+            if (subcommand.equals("creditos") && args[1].equalsIgnoreCase("prueba") && sender.isOp()) {
+                return HM.LuckyDemon.utils.Credits.songs().stream().filter(s -> s.startsWith(args[2].toLowerCase()))
                         .collect(Collectors.toList());
             }
 

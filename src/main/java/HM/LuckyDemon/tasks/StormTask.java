@@ -46,8 +46,8 @@ public class StormTask extends BukkitRunnable {
                             " <gray>| <gradient:aqua:blue>⛈ DEATH TRAIN: <white>"
                             + (currentDay >= 80 ? "para siempre" : MessageUtils.formatTime(secondsLeft)));
 
-            // Se lo enviamos a todos
-            for (Player player : Bukkit.getOnlinePlayers()) {
+            // Se lo enviamos a todos (no durante los creditos)
+            if (!HM.LuckyDemon.utils.Credits.running()) for (Player player : Bukkit.getOnlinePlayers()) {
                 player.sendActionBar(actionBar);
             }
         }

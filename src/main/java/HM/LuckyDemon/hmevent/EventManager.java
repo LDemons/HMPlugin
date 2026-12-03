@@ -147,7 +147,7 @@ public final class EventManager implements Listener {
                     : ThreadLocalRandom.current().nextDouble() < eligible(day).stream().mapToDouble(e -> weight(e, day)).sum() ? 1 : 0;
             save();
         }
-        if (tandas <= 0 || launching || EventSlot.isSpinning() || System.currentTimeMillis() - lastFire < TANDA_GAP_MS)
+        if (tandas <= 0 || launching || EventSlot.isSpinning() || HM.LuckyDemon.utils.Credits.running() || System.currentTimeMillis() - lastFire < TANDA_GAP_MS)
             return;
 
         // La mayor cantidad de jugadores: todos los que tienen vidas; desde las 20:00 basta la mitad y desde las 23:00 uno

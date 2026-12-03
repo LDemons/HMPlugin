@@ -45,6 +45,7 @@ public class HMPlugin extends JavaPlugin {
 
         // Registrar eventos
         getServer().getPluginManager().registerEvents(new HM.LuckyDemon.events.PlayerListener(), this);
+        getServer().getPluginManager().registerEvents(new HM.LuckyDemon.utils.Credits(this), this);
         getServer().getPluginManager().registerEvents(new HM.LuckyDemon.events.EntityListener(this), this);
 
         // Registrar mecánicas día 20+
@@ -141,6 +142,7 @@ public class HMPlugin extends JavaPlugin {
         MessageUtils.send(this.getServer().getConsoleSender(), "<red>Permadeath desactivado.");
 
         if (HM.LuckyDemon.managers.StatsManager.get() != null) HM.LuckyDemon.managers.StatsManager.get().saveAll();
+        HM.LuckyDemon.utils.Credits.stop(); // devuelve a los que miraban a donde estaban
 
         if (HM.LuckyDemon.hmevent.EventManager.get() != null) HM.LuckyDemon.hmevent.EventManager.get().save();
 

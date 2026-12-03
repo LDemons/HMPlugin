@@ -119,6 +119,9 @@ public class TimerBoard implements Listener {
             Scoreboard sb = board(p);
             if (p.getScoreboard() != sb) p.setScoreboard(sb);
             Objective side = sb.getObjective("hm_timers");
+            // Durante los creditos no se ve la barra lateral; vuelve sola al acabar
+            DisplaySlot slot = Credits.running() ? null : DisplaySlot.SIDEBAR;
+            if (side.getDisplaySlot() != slot) side.setDisplaySlot(slot);
             List<Line> lines = lines(p);
             for (int i = 0; i < MAX_LINES; i++) {
                 String entry = "t" + i;

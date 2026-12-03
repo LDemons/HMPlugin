@@ -450,6 +450,14 @@ def build_pack(frames, out_zip):
            "chars": [chr(0xE500 + i)]} for i in range(3)],
         {"type": "space", "advances": {chr(0xE503): -1, chr(0xE504): 2}}]})
 
+    # Pantalla negra de los creditos (Credits.java, cortes de camara): 1024x256 unidades, x4 del titulo tapa todo
+    buf = BytesIO()
+    Image.new("RGBA", (64, 16), (0, 0, 0, 255)).save(buf, "PNG")
+    put(f"assets/{NAMESPACE}/textures/font/credits_black.png", buf.getvalue())
+    put(f"assets/{NAMESPACE}/font/credits.json", {"providers": [
+        {"type": "bitmap", "file": f"{NAMESPACE}:font/credits_black.png", "ascent": 125, "height": 256,
+         "chars": [chr(0xE600)]}]})
+
     for i, img in enumerate(frames):
         name = f"heart_{i:02d}.png"
         buf = BytesIO()

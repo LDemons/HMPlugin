@@ -16,7 +16,9 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.security.MessageDigest;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -31,7 +33,6 @@ public class ResourcePackServer implements Listener {
     private UUID packId;
     private String creditsSha1;
     private UUID creditsId;
-    private static ResourcePackServer instance;
 
     public boolean start() {
         HMPlugin plugin = HMPlugin.getInstance();
@@ -54,7 +55,6 @@ public class ResourcePackServer implements Listener {
                 serve("/HMCreditos.zip", music);
             }
             http.start();
-            instance = this;
             plugin.getLogger().info("Resource pack servido en el puerto " + port + " (sha1 " + sha1 + ")");
             return true;
         } catch (Exception e) {
@@ -85,23 +85,18 @@ public class ResourcePackServer implements Listener {
         return URI.create("http://" + host + ":" + port + "/" + file);
     }
 
-    /** Pack aparte con la musica de los creditos (no obligatorio: rechazarlo no expulsa). */
-    public static void sendCredits(Player player) {
-        if (instance == null || instance.creditsId == null) return;
-        player.sendResourcePacks(ResourcePackRequest.resourcePackRequest()
-                .packs(ResourcePackInfo.resourcePackInfo(instance.creditsId, instance.url(player, "HMCreditos.zip"), instance.creditsSha1))
-                .required(false)
-                .prompt(MessageUtils.format("<gray>Música de los créditos finales del HM.")));
-    }
-
+    // Pack del plugin + la musica de los creditos (pack aparte, armado con los .ogg del server) en una sola descarga
+    // al entrar: queda guardada y los creditos no muestran la pantalla de carga
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         Player player = e.getPlayer();
+        List<ResourcePackInfo> packs = new ArrayList<>();
+        packs.add(ResourcePackInfo.resourcePackInfo(packId, url(player, "HMPack.zip"), sha1));
+        if (creditsId != null)
+            packs.add(ResourcePackInfo.resourcePackInfo(creditsId, url(player, "HMCreditos.zip"), creditsSha1));
         player.sendResourcePacks(ResourcePackRequest.resourcePackRequest()
-                .packs(ResourcePackInfo.resourcePackInfo(packId, url(player, "HMPack.zip"), sha1))
+                .packs(packs)
                 .required(true)
                 .prompt(MessageUtils.format("<red>HMPlugin necesita este pack para sus animaciones.")));
-        // La musica (unos MB) solo para el final
-        if (HM.LuckyDemon.managers.GameManager.getInstance().getDay() >= 80) sendCredits(player);
     }
 }
