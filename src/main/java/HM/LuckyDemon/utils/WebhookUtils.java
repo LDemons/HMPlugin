@@ -14,6 +14,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 
 /**
  * Envía todos los eventos del plugin a un único webhook de n8n, que decide
@@ -26,7 +27,9 @@ public class WebhookUtils {
     public static void sendDeathNotification(Player player, String deathCause, int remainingLives, int maxLives, String deathMessage) {
         // Datos del jugador y del servidor: se leen en el hilo principal, no desde async
         String name = player.getName();
-        String uuid = player.getUniqueId().toString();
+        UUID playerId = player.getUniqueId();
+        String uuid = playerId.toString();
+        boolean onlineMode = Bukkit.getOnlineMode();
         int ping = player.getPing();
         double tps = Math.round(Bukkit.getTPS()[0] * 100) / 100.0;
         int day = GameManager.getInstance().getDay();
@@ -38,7 +41,7 @@ public class WebhookUtils {
             json.addProperty("tipo", remainingLives <= 0 ? "player_permadeath" : "player_death");
             json.addProperty("playerName", name);
             json.addProperty("playerUUID", uuid);
-            json.addProperty("playerHeadUrl", "https://minotar.net/avatar/" + uuid + "/512.png");
+            json.addProperty("playerHeadUrl", headUrl(name, playerId, onlineMode));
             json.addProperty("deathCause", deathCause);
             json.addProperty("remainingLives", remainingLives);
             json.addProperty("maxLives", maxLives);
@@ -62,7 +65,9 @@ public class WebhookUtils {
     public static void sendPlayerEvent(String tipo, Player player) {
         // Leer datos del jugador en el hilo principal: no son seguros desde async
         String name = player.getName();
-        String uuid = player.getUniqueId().toString();
+        UUID playerId = player.getUniqueId();
+        String uuid = playerId.toString();
+        boolean onlineMode = Bukkit.getOnlineMode();
         int onlineCount = Bukkit.getOnlinePlayers().size();
         int remainingLives = LivesManager.getInstance().getLives(player);
         int maxLives = LivesManager.getInstance().getMaxLives();
@@ -73,7 +78,7 @@ public class WebhookUtils {
             json.addProperty("tipo", tipo);
             json.addProperty("playerName", name);
             json.addProperty("playerUUID", uuid);
-            json.addProperty("playerHeadUrl", "https://minotar.net/avatar/" + uuid + "/512.png");
+            json.addProperty("playerHeadUrl", headUrl(name, playerId, onlineMode));
             json.addProperty("onlineCount", onlineCount);
             json.addProperty("remainingLives", remainingLives);
             json.addProperty("maxLives", maxLives);
@@ -137,6 +142,21 @@ public class WebhookUtils {
         } else {
             Bukkit.getLogger().warning("Error al enviar estado del servidor: " + error);
         }
+    }
+
+    /** Cabeza para Discord: la skin real de SkinsRestorer si esta, si no por nombre. */
+    private static String headUrl(String name, UUID uuid, boolean onlineMode) {
+        if (Bukkit.getPluginManager().isPluginEnabled("SkinsRestorer")) {
+            try {
+                String hash = SkinResolver.textureHash(uuid, name, onlineMode);
+                if (hash != null && !hash.isBlank()) {
+                    return "https://mc-heads.net/avatar/" + hash + "/256";
+                }
+            } catch (Throwable ignored) {
+                // API incompatible o skin sin datos: cae al nombre
+            }
+        }
+        return "https://minotar.net/avatar/" + name + "/256";
     }
 
     private static String dimensionName(String world) {

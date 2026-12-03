@@ -3,6 +3,7 @@ version: 1.0.0
 name: HMPlugin
 author: LuckyDemons
 api-version: 1.21
+softdepend: [SkinsRestorer]
 
 commands:
   hm:
