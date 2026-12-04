@@ -1229,6 +1229,11 @@ public class DifficultyManager {
     private static final float SUPERNOVA_POWER = 200f;
     private final java.util.Set<java.util.UUID> supernovaCats = new java.util.HashSet<>();
 
+    /** Para el logro Ñau: el gato sigue en la lista hasta que pasan sus 30 s. */
+    public boolean isSupernovaCat(org.bukkit.entity.Entity e) {
+        return supernovaCats.contains(e.getUniqueId());
+    }
+
     /** DÍA 40: Gato Supernova. Se anuncia y explota a los 30 s si sigue vivo. Máximo 2 a la vez. */
     private void makeSupernovaCat(LivingEntity cat) {
         if (supernovaCats.contains(cat.getUniqueId())) {

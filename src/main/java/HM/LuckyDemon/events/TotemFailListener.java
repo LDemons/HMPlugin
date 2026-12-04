@@ -86,6 +86,7 @@ public class TotemFailListener implements Listener {
         int failChance = currentDay >= 60 ? 7 : currentDay >= 50 ? 5 : currentDay >= 40 ? 3 : 1;
         int roll = random.nextInt(100) + 1; // 1-100
         boolean failed = roll <= failChance;
+        AchievementListener.totemRoll(player, failed);
 
         HM.LuckyDemon.managers.StatsManager.get().totem(player, failed);
         if (failed) {

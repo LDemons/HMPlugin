@@ -28,7 +28,7 @@ public final class EventSlot {
 
     // Jugadores con evento propio, mismo orden que SLOT_HEADS en generar_pack.py (para agregar uno: su skin en
     // texturas/cabezas y regenerar). Sus eventos todavia no estan hechos (ideas en Obsidian).
-    private static final List<String> PLAYER_EVENTS = List.of("Palgato", "Pelaoordinario", "Eledimins", "Rar_in_black");
+    private static final List<String> PLAYER_EVENTS = List.of("Palgato", "Pelaoordinario", "Eledimins", "Rar_in_black", "Misters111");
 
     // Caracteres de la fuente hmplugin:slot (generar_pack.py)
     private static final char LIGHTS_A = '', LIGHTS_ON = '', QUESTION = '', FIRST_HEAD = '';

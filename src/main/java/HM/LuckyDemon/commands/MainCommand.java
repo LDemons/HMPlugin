@@ -199,6 +199,15 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
+        if (args[0].equalsIgnoreCase("arena")) {
+            if (!player.isOp()) {
+                MessageUtils.send(player, "<red>No tienes permisos.");
+                return true;
+            }
+            HM.LuckyDemon.events.Day70Listener.sandChunk(player); // para probar el chunk a arena del 70
+            return true;
+        }
+
         if (args[0].equalsIgnoreCase("manzanas")) {
             if (!player.isOp()) {
                 MessageUtils.send(player, "<red>No tienes permisos.");
@@ -272,6 +281,26 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                 MessageUtils.send(player, (l <= 0 ? "<dark_gray>☠ <gray><strikethrough>" : (l >= 3 ? "<green>" : l == 2 ? "<yellow>" : "<red>")
                         + "❤".repeat(l) + " <white>") + p.getName());
             }
+            return true;
+        }
+
+        if (args[0].equalsIgnoreCase("celestial")) {
+            if (!player.isOp()) {
+                MessageUtils.send(player, "<red>No tienes permisos.");
+                return true;
+            }
+            if (args.length < 2 || !args[1].equalsIgnoreCase("add") && !args[1].equalsIgnoreCase("remove")) {
+                MessageUtils.send(player, "<red>Uso: /hm celestial <add|remove> [jugador]");
+                return true;
+            }
+            Player target = args.length > 2 ? Bukkit.getPlayerExact(args[2]) : player;
+            if (target == null) {
+                MessageUtils.send(player, "<red>Ese jugador no está conectado.");
+                return true;
+            }
+            MessageUtils.send(player, args[1].equalsIgnoreCase("add")
+                    ? HM.LuckyDemon.events.CelestialLifeListener.add(target)
+                    : HM.LuckyDemon.events.CelestialLifeListener.remove(target));
             return true;
         }
 
@@ -751,7 +780,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             // Sugerir subcomandos principales
             List<String> subcommands = Arrays.asList("day", "items", "awake", "mensaje", "lives", "resetlives",
                     "addlife", "reducestorm", "resetdifficulty", "resethealth", "netheriteArmor", "finalmsg",
-                    "beginning", "labyrinth", "evento", "infernal", "manzanas", "medallas", "corazones", "timers", "slimes", "modulo", "stats", "participantes", "creditos");
+                    "beginning", "labyrinth", "evento", "infernal", "manzanas", "medallas", "corazones", "celestial", "timers", "slimes", "arena", "modulo", "stats", "participantes", "creditos");
             return subcommands.stream()
                     .filter(sub -> sub.toLowerCase().startsWith(args[0].toLowerCase()))
                     .collect(Collectors.toList());
@@ -772,6 +801,10 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             }
             if (subcommand.equals("participantes") && sender.isOp()) {
                 return java.util.stream.Stream.of("add", "quitar").filter(s -> s.startsWith(args[1].toLowerCase()))
+                        .collect(Collectors.toList());
+            }
+            if (subcommand.equals("celestial") && sender.isOp()) {
+                return java.util.stream.Stream.of("add", "remove").filter(s -> s.startsWith(args[1].toLowerCase()))
                         .collect(Collectors.toList());
             }
             if (subcommand.equals("timers")) {
@@ -828,6 +861,10 @@ public class MainCommand implements CommandExecutor, TabCompleter {
         if (args.length == 3) {
             String subcommand = args[0].toLowerCase();
 
+            if (subcommand.equals("celestial") && sender.isOp()) {
+                return Bukkit.getOnlinePlayers().stream().map(Player::getName)
+                        .filter(n -> n.toLowerCase().startsWith(args[2].toLowerCase())).collect(Collectors.toList());
+            }
             if (subcommand.equals("participantes") && sender.isOp()) {
                 return Arrays.stream(Bukkit.getOfflinePlayers()).map(org.bukkit.OfflinePlayer::getName)
                         .filter(n -> n != null && n.toLowerCase().startsWith(args[2].toLowerCase()))

@@ -1110,6 +1110,7 @@ public class PlayerListener implements Listener {
     private static final UUID DAY60_HEALTH_UUID = UUID.fromString("d40a0000-0000-0000-0000-000000000004");
     private static final UUID LIFE_ORB_UUID = UUID.fromString("d40a0000-0000-0000-0000-000000000005");
     private static final UUID HYPER_APPLE_3_UUID = UUID.fromString("d40a0000-0000-0000-0000-000000000006");
+    private static final UUID SURVIVOR_UUID = UUID.fromString("d40a0000-0000-0000-0000-000000000007");
 
     private static int hyperEaten(Player p) {
         Byte n = p.getPersistentDataContainer().get(hyperEatenKey(), PersistentDataType.BYTE);
@@ -1140,6 +1141,8 @@ public class PlayerListener implements Listener {
         setHealthModifier(attribute, HYPER_APPLE_UUID, "hmplugin.hyper_apple", 4.0, hyperEaten(p) >= 1);
         setHealthModifier(attribute, HYPER_APPLE_2_UUID, "hmplugin.hyper_apple_2", 4.0, hyperEaten(p) >= 2);
         setHealthModifier(attribute, HYPER_APPLE_3_UUID, "hmplugin.hyper_apple_3", 4.0, hyperEaten(p) >= 3);
+        // Logro Superviviente: un corazon extra para siempre
+        setHealthModifier(attribute, SURVIVOR_UUID, "hmplugin.survivor", 2.0, AchievementListener.has(p, "superviviente"));
         // DÍA 80: -1 corazón por cada golpe de fuego amigo de los últimos 10 min (sin bajar de 1 corazón)
         NamespacedKey friendlyKey = new NamespacedKey(HMPlugin.getInstance(), "friendly_hits");
         attribute.removeModifier(friendlyKey);

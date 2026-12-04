@@ -74,13 +74,22 @@ public final class Participants {
      * Avisa a los op conectados si la edicion termino: nadie con vidas, o el dia 81 con uno solo (campeon).
      * No lanza nada solo, para que un error de conteo no arruine el final.
      */
+    /** El unico participante con vidas desde el dia 81, o null. */
+    public static OfflinePlayer champion() {
+        if (ids().isEmpty() || GameManager.getInstance().getDay() < FINAL_DAY) return null;
+        List<OfflinePlayer> alive = alive();
+        return alive.size() == 1 ? alive.get(0) : null;
+    }
+
     public static void checkEnd() {
         if (ids().isEmpty()) return;
         List<OfflinePlayer> alive = alive();
         String msg;
         if (alive.isEmpty()) msg = "<red>Ya no queda ningún participante con vidas: la edición terminó sin campeón.";
-        else if (alive.size() == 1 && GameManager.getInstance().getDay() >= FINAL_DAY)
+        else if (alive.size() == 1 && GameManager.getInstance().getDay() >= FINAL_DAY) {
+            if (alive.get(0).getPlayer() != null) HM.LuckyDemon.events.AchievementListener.grant(alive.get(0).getPlayer(), "im_still_standing");
             msg = "<gold>Queda un solo participante: <yellow><bold>" + alive.get(0).getName() + "</bold><gold>. ¡Es el campeón del HM!";
+        }
         else return;
         for (Player op : Bukkit.getOnlinePlayers())
             if (op.isOp()) MessageUtils.send(op, msg + " <gray>Lanza el final con /hm creditos (solo lo ven los op).");

@@ -144,8 +144,9 @@ public class Day50Listener implements Listener {
         int current = p.getRemainingAir();
         int lost = current - e.getAmount();
         if (lost > 0 && e.getAmount() > 0) {
-            // DÍA 60: 10 veces más rápido
-            e.setAmount(Math.max(0, current - lost * (GameManager.getInstance().getDay() >= 60 ? 10 : 5)));
+            // DÍA 60: 10 veces más rápido; DÍA 80: 30
+            int day = GameManager.getInstance().getDay();
+            e.setAmount(Math.max(0, current - lost * (day >= 80 ? 30 : day >= 60 ? 10 : 5)));
         }
     }
 

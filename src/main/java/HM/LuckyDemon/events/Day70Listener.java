@@ -168,8 +168,8 @@ public class Day70Listener implements Listener {
                 p.playSound(p.getLocation(), Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 1f, 1f);
             }
 
-            // Baja probabilidad de que el chunk se vuelva arena (1/10000 por segundo, ~1 vez cada 3 h de juego)
-            if (overworld && random().nextInt(10000) == 0) {
+            // Muy rara (Nacho): el chunk entero se vuelve arena (1/100000 por segundo, ~1 vez cada 28 h de juego)
+            if (overworld && random().nextInt(100000) == 0) {
                 sandChunk(p);
             }
         }
@@ -211,7 +211,8 @@ public class Day70Listener implements Listener {
         // Yunque cada 10 min, avisado con un sonido 5 s antes
         int anvil = timer(p, "anvil_timer"); // con Fast Forward se salta de 10 en 10
         if (anvil <= ANVIL_EVERY - 5 && anvil + HM.LuckyDemon.hmevent.EventManager.timerSpeed() > ANVIL_EVERY - 5) {
-            p.getWorld().playSound(p.getLocation(), Sound.BLOCK_ANVIL_LAND, 1f, 0.5f); // solo el sonido avisa
+            p.getWorld().playSound(p.getLocation(), day() >= 80 ? Sound.BLOCK_POINTED_DRIPSTONE_LAND
+                    : Sound.BLOCK_ANVIL_LAND, 1f, 0.5f); // solo el sonido avisa
         }
         if (advance(p, "anvil_timer", ANVIL_EVERY)) {
             dropAnvil(p);
@@ -228,7 +229,8 @@ public class Day70Listener implements Listener {
 
     /**
      * El yunque cae desde 30 bloques encima, haya techo o no: un techo (o un bloque que se ponga a tiempo al oír el
-     * aviso) lo frena. Si esa altura cae dentro de un bloque, sale en el primer hueco de más arriba.
+     * aviso) lo frena. Si esa altura cae dentro de un bloque, sale en el primer hueco de más arriba. DÍA 80: cae una
+     * estalactita (mismo daño que el yunque: 2 por bloque, máx. 40).
      */
     private static void dropAnvil(Player p) {
         Location loc = p.getLocation().getBlock().getLocation().add(0.5, 30, 0.5);
@@ -237,37 +239,58 @@ public class Day70Listener implements Listener {
             loc.add(0, 1, 0);
         }
         org.bukkit.entity.FallingBlock anvil = p.getWorld().spawn(loc, org.bukkit.entity.FallingBlock.class,
-                fb -> fb.setBlockData(Material.ANVIL.createBlockData()));
+                fb -> fb.setBlockData(day() >= 80 ? stalactite() : Material.ANVIL.createBlockData()));
         anvil.setHurtEntities(true);
     }
 
+    private static org.bukkit.block.data.BlockData stalactite() {
+        org.bukkit.block.data.type.PointedDripstone tip =
+                (org.bukkit.block.data.type.PointedDripstone) Material.POINTED_DRIPSTONE.createBlockData();
+        tip.setVerticalDirection(org.bukkit.block.BlockFace.DOWN);
+        tip.setThickness(org.bukkit.block.data.type.PointedDripstone.Thickness.TIP);
+        return tip;
+    }
+
     /**
-     * El chunk se vuelve arena desde 10 bloques bajo el jugador hasta la superficie (sin físicas, para que no
-     * laguee; la arena cae al tocarla). No toca bedrock, cofres ni bloques con datos (spawners, portales...).
+     * Los bloques solidos del chunk entero se vuelven arena (el aire, el agua y las plantas no; sin fisicas). Lo que
+     * queda sin apoyo se cae al momento. No toca bedrock, cofres ni bloques con datos (spawners, portales...).
      */
-    private static void sandChunk(Player p) {
+    public static void sandChunk(Player p) {
         if (HM.LuckyDemon.labyrinth.LabyrinthManager.isLabyrinth(p.getWorld())) return; // los muros no se tocan
         org.bukkit.Chunk chunk = p.getChunk();
         World w = p.getWorld();
         Set<Location> tiles = new HashSet<>();
         for (org.bukkit.block.BlockState state : chunk.getTileEntities()) tiles.add(state.getLocation());
-        int fromY = Math.max(w.getMinHeight(), p.getLocation().getBlockY() - 10);
-        for (int x = 0; x < 16; x++) {
-            for (int z = 0; z < 16; z++) {
-                Block top = chunk.getBlock(x, 0, z);
-                int topY = w.getHighestBlockYAt(top.getX(), top.getZ());
-                for (int y = fromY; y <= topY; y++) {
-                    Block b = chunk.getBlock(x, y, z);
-                    Material t = b.getType();
-                    if (!t.isSolid() || t == Material.SAND || t == Material.BEDROCK || t == Material.END_PORTAL_FRAME
-                            || t == Material.REINFORCED_DEEPSLATE || t == Material.BARRIER || tiles.contains(b.getLocation())) {
-                        continue;
+        chunk.addPluginChunkTicket(HMPlugin.getInstance());
+        // Todo el chunk, del fondo al techo: una capa de 16 bloques de alto por tick para no congelar el server
+        new org.bukkit.scheduler.BukkitRunnable() {
+            int y = w.getMinHeight();
+
+            @Override
+            public void run() {
+                int to = Math.min(y + 16, w.getMaxHeight());
+                for (; y < to; y++) {
+                    for (int x = 0; x < 16; x++) {
+                        for (int z = 0; z < 16; z++) {
+                            Block b = chunk.getBlock(x, y, z);
+                            Material t = b.getType();
+                            if (!t.isSolid() || t == Material.SAND || t == Material.BEDROCK || t == Material.END_PORTAL_FRAME
+                                    || t == Material.REINFORCED_DEEPSLATE || t == Material.BARRIER
+                                    || tiles.contains(b.getLocation())) continue;
+                            // Sin nada solido debajo (techo de cueva, hojas): con fisicas, se cae y arrastra la columna
+                            // de encima, y el jugador cae con ella (Nacho). El resto sin fisicas para no laguear.
+                            boolean loose = y > w.getMinHeight() && !b.getRelative(org.bukkit.block.BlockFace.DOWN).getType().isSolid();
+                            b.setType(Material.SAND, loose);
+                        }
                     }
-                    b.setType(Material.SAND, false);
+                }
+                if (y >= w.getMaxHeight()) {
+                    chunk.removePluginChunkTicket(HMPlugin.getInstance());
+                    cancel();
                 }
             }
-        }
-        MessageUtils.send(p, "<yellow>El suelo bajo tus pies se convirtió en arena...");
+        }.runTaskTimer(HMPlugin.getInstance(), 0L, 1L);
+        MessageUtils.send(p, "<yellow>El chunk entero se está convirtiendo en arena...");
         w.playSound(p.getLocation(), Sound.BLOCK_SAND_BREAK, 2f, 0.5f);
     }
 

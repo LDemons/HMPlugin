@@ -11,8 +11,13 @@ import io.papermc.paper.event.player.AsyncChatEvent;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Mob;
+import org.bukkit.entity.Mannequin;
+import org.bukkit.profile.PlayerTextures;
+import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
@@ -25,6 +30,14 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerItemConsumeEvent;
+import java.util.Set;
+import java.util.EnumSet;
+import org.bukkit.Tag;
+import org.bukkit.Material;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
@@ -34,6 +47,7 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.block.Chest;
+import org.bukkit.block.DoubleChest;
 import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Bee;
 import org.bukkit.entity.Creeper;
@@ -74,7 +88,7 @@ final class PlayerEvents {
     }
 
     static List<HMEvent> all() {
-        return List.of(new AcidRain(), new Pelao(), new Diseases(), new PufferRain());
+        return List.of(new AcidRain(), new Pelao(), new Diseases(), new PufferRain(), new Footsteps(), new Diets());
     }
 
     /** Palgato: 10 min de lluvia acida; bajo la lluvia, medio corazon por segundo. */
@@ -132,7 +146,7 @@ final class PlayerEvents {
 
         Pelao() {
             super("pelaoordinario", "Loot x3", "Durante 20 minutos los cofres de The Beginning tienen el triple de loot, a "
-                    + "cambio de... algo. Descúbranlo.", HARD, 50, 80, 1200);
+                    + "cambio de...", HARD, 50, 80, 1200);
         }
 
         @Override
@@ -235,11 +249,13 @@ final class PlayerEvents {
 
         @EventHandler(ignoreCancelled = true)
         public void onChestOpen(InventoryOpenEvent e) {
-            if (!EventManager.isActive(id) || !(e.getInventory().getHolder() instanceof Chest chest)
-                    || !chest.getWorld().equals(world())
+            var holder = e.getInventory().getHolder();
+            Location loc = e.getInventory().getLocation(); // dobles: el centro de los dos
+            if (!EventManager.isActive(id) || !(holder instanceof Chest || holder instanceof DoubleChest)
+                    || loc == null || !loc.getWorld().equals(world())
                     || ThreadLocalRandom.current().nextInt(100) >= CHEST_BLAST_PERCENT) return;
             e.setCancelled(true);
-            Location loc = chest.getLocation().add(0.5, 0.5, 0.5);
+            if (holder instanceof Chest) loc = loc.getBlock().getLocation().add(0.5, 0.5, 0.5);
             loc.getWorld().createExplosion(loc, 3, false, true); // sin origen: tambien dana a quien lo abre
         }
     }
@@ -268,7 +284,7 @@ final class PlayerEvents {
                 {"Hipotermia", "#AFEEEE", "Tu cuerpo pierde calor: te congelas poco a poco, salvo cerca de fuego, lava o una fogata."},
                 {"Dislexia", "#FFD700", "Se te mezclan las letras: el chat te llega con las letras revueltas."},
                 {"Fotofobia", "#FFFF66", "La luz te irrita los ojos: al sol a cielo abierto te da Oscuridad y Lentitud."},
-                {"Sordera", "#808080", "Tus oídos no captan nada: no oyes ningún sonido (ni a los creepers)."},
+                {"Sordera", "#808080", "Tus oídos no captan nada: no oyes ningún sonido."},
                 {"Asma", "#20B2AA", "Al hacer esfuerzo te falta el aire: si corres te bajan las burbujas, y se recuperan cuando te quedas quieto."},
                 {"Hemofilia", "#DC143C", "Tu sangre no coagula: cada golpe te deja sangrando unos segundos."}};
         private static final int GRIPE = 0, HIPO = 1, ARTRITIS = 2, FIEBRE = 3, ESQUIZOFRENIA = 5, MENINGITIS = 6,
@@ -296,8 +312,12 @@ final class PlayerEvents {
         private boolean bleeding, ownFreeze;
         private int ticks;
 
-        private record Ghost(Entity entity, UUID viewer, int until, boolean runner) {
+        private record Ghost(Entity entity, UUID viewer, int from, int until, boolean runner, boolean herobrine) {
         }
+
+        // Easter egg (Nacho): Herobrine de pie a lo lejos, mirandote; se esfuma al mirarlo o al acercarte
+        private static final int HEROBRINE_ODDS = 400; // 1 de cada 400 s por jugador con Esquizofrenia
+        private static final Key HEROBRINE_SKIN = Key.key("hmplugin", "entity/herobrine");
 
         Diseases() {
             super("eledimins", "Enfermedades", "Los jugadores comenzarán a recibir enfermedades al azar durante 10 "
@@ -328,7 +348,8 @@ final class PlayerEvents {
                     // Cada enfermedad con su color: {nombre, color, explicacion}
                     String c = "<" + LIST[n][1] + ">";
                     p.showTitle(Title.title(MessageUtils.format(c + LIST[n][0]),
-                            MessageUtils.format("<gray>" + LIST[n][2]),
+                            // la explicacion no cabe en el subtitulo (Nacho): va solo en el chat
+                            MessageUtils.format("<gray>Te enfermaste, mira el chat"),
                             Title.Times.times(Duration.ofMillis(500), Duration.ofSeconds(4), Duration.ofMillis(500))));
                     p.sendMessage(MessageUtils.format("<gray>Te enfermaste: " + c + "<bold>" + LIST[n][0]
                             + "</bold><gray>. " + c + LIST[n][2]));
@@ -436,6 +457,10 @@ final class PlayerEvents {
 
         // Mobs que solo ve el enfermo: destellos de medio segundo o que corren hacia el y se esfuman antes de tocarlo
         private void hallucinate(Player p, ThreadLocalRandom r) {
+            if (r.nextInt(HEROBRINE_ODDS) == 0) {
+                herobrine(p, r);
+                return;
+            }
             if (r.nextInt(6) == 0) p.playSound(p.getLocation().add(r.nextDouble(-8, 8), 0, r.nextDouble(-8, 8)),
                     GHOST_SOUNDS[r.nextInt(GHOST_SOUNDS.length)], 1f, 1f);
             boolean runner = r.nextInt(12) == 0;
@@ -458,7 +483,28 @@ final class PlayerEvents {
                 if (e instanceof Creeper c) c.setPowered(true);
             });
             p.showEntity(HMPlugin.getInstance(), g);
-            ghosts.add(new Ghost(g, p.getUniqueId(), ticks + (runner ? 60 : 10), runner));
+            ghosts.add(new Ghost(g, p.getUniqueId(), ticks, ticks + (runner ? 60 : 10), runner, false));
+        }
+
+        private void herobrine(Player p, ThreadLocalRandom r) {
+            double ang = r.nextDouble(Math.PI * 2), dist = r.nextDouble(16, 24);
+            Location at = ground(p.getLocation().add(Math.cos(ang) * dist, 0, Math.sin(ang) * dist));
+            if (at == null) return;
+            at.setDirection(p.getEyeLocation().toVector().subtract(at.clone().add(0, 1.6, 0).toVector()));
+            Mannequin h = p.getWorld().spawn(at, Mannequin.class, m -> {
+                m.setVisibleByDefault(false);
+                m.setPersistent(false);
+                m.setSilent(true);
+                m.setInvulnerable(true);
+                m.setCollidable(false);
+                m.setImmovable(true);
+                m.setDescription(null); // sin el "NPC" de debajo
+                m.setProfile(ResolvableProfile.resolvableProfile().skinPatch(sp -> sp.body(HEROBRINE_SKIN)
+                        .model(PlayerTextures.SkinModel.CLASSIC)).build());
+                m.getPersistentDataContainer().set(SKIP, PersistentDataType.BYTE, (byte) 1);
+            });
+            p.showEntity(HMPlugin.getInstance(), h);
+            ghosts.add(new Ghost(h, p.getUniqueId(), ticks, ticks + 200, false, true));
         }
 
         private static Location ground(Location l) {
@@ -479,6 +525,18 @@ final class PlayerEvents {
                 Player p = Bukkit.getPlayer(g.viewer());
                 boolean gone = !g.entity().isValid() || p == null || ticks >= g.until()
                         || !p.getWorld().equals(g.entity().getWorld());
+                if (!gone && g.herobrine()) {
+                    Location l = g.entity().getLocation().add(0, 1.6, 0);
+                    var toHim = l.toVector().subtract(p.getEyeLocation().toVector());
+                    // Al mirarlo (tras medio segundo) o al acercarse a menos de 10, desaparece
+                    gone = toHim.lengthSquared() < 100 || ticks - g.from() > 10
+                            && p.getEyeLocation().getDirection().angle(toHim) < Math.toRadians(12);
+                    if (gone) HM.LuckyDemon.events.AchievementListener.grant(p, "lo_viste");
+                    else { // siempre mirandote
+                        Location look = l.clone().setDirection(toHim.clone().multiply(-1));
+                        g.entity().setRotation(look.getYaw(), look.getPitch());
+                    }
+                }
                 if (!gone && g.runner()) {
                     Location l = g.entity().getLocation();
                     var dir = p.getLocation().toVector().subtract(l.toVector()).setY(0);
@@ -594,6 +652,21 @@ final class PlayerEvents {
             if (!bleeding && has(p, HEMOFILIA)) bleedUntil.put(p.getUniqueId(), System.currentTimeMillis() + BLEED_MS);
         }
 
+        // El bloqueo de congelacion se guarda con el jugador: si se va con Hipotermia y el evento acaba, quedaria congelado
+        @EventHandler
+        public void onQuit(PlayerQuitEvent e) {
+            if (e.getPlayer().isFreezeTickingLocked()) e.getPlayer().lockFreezeTicks(false);
+        }
+
+        // Morir cura el frio, el asma y el sangrado (si no, reaparece sin aire o congelado); las enfermedades siguen
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+        public void onDeath(PlayerDeathEvent e) {
+            UUID u = e.getPlayer().getUniqueId();
+            cold.remove(u);
+            asthmaAir.remove(u);
+            bleedUntil.remove(u);
+        }
+
         // Dislexia: el que la tiene lee el chat con las letras de cada palabra revueltas (despues del formato de ChatListener)
         @EventHandler(priority = EventPriority.HIGHEST)
         public void onChat(AsyncChatEvent e) {
@@ -688,10 +761,141 @@ final class PlayerEvents {
                     && e.getEntity().getPersistentDataContainer().has(MARK)) e.setCancelled(true);
         }
 
+        // No sueltan el pez globo (ni nada)
+        @EventHandler
+        public void onFishDeath(org.bukkit.event.entity.EntityDeathEvent e) {
+            if (e.getEntity() instanceof PufferFish && e.getEntity().getPersistentDataContainer().has(MARK))
+                e.getDrops().clear();
+        }
+
         @Override
         protected void end() {
             Bukkit.getWorlds().forEach(w -> w.getEntitiesByClass(PufferFish.class).stream()
                     .filter(f -> f.getPersistentDataContainer().has(MARK)).forEach(Entity::remove));
+        }
+    }
+
+    /**
+     * Tuskaxetes12 (Bruno): 10 min en que caminar hace dano; agachado no. Medio corazon por cada segundo caminado.
+     * Sin cabeza en la tragamonedas hasta tener su skin (no hay cuenta de Mojang con ese nombre).
+     */
+    private static final class Footsteps extends HMEvent {
+        private final Map<UUID, Location> last = new HashMap<>();
+        private final Map<UUID, Integer> walked = new HashMap<>(); // ticks caminados sin agacharse
+
+        Footsteps() {
+            super("tuskaxetes12", "Pasos de plomo", "Durante 10 minutos caminar hace daño. Si caminas agachado no te "
+                    + "pasa nada.", MEDIUM, 25, 49, 600);
+        }
+
+        @Override
+        protected void tick() {
+            players().forEach(p -> {
+                Location now = p.getLocation(), before = last.put(p.getUniqueId(), now);
+                if (before == null || !before.getWorld().equals(now.getWorld()) || p.isSneaking() || p.isGliding()
+                        || p.isInsideVehicle() || p.isFlying()) return;
+                double dx = now.getX() - before.getX(), dz = now.getZ() - before.getZ();
+                if (dx * dx + dz * dz < 0.0025 || dx * dx + dz * dz > 25) return; // quieto, o teletransportado
+                int t = walked.merge(p.getUniqueId(), 1, Integer::sum);
+                if (t % 20 == 0) {
+                    hurt(p, 1, DamageType.GENERIC);
+                    p.sendActionBar(MessageUtils.format("<red>Agáchate para caminar sin dañarte."));
+                }
+            });
+        }
+
+        @Override
+        protected void end() {
+            last.clear();
+            walked.clear();
+        }
+    }
+
+    /**
+     * Maxi: 10 min; a cada jugador le toca una dieta y comer algo fuera de ella hace 2 corazones de dano (la comida se
+     * come igual). La tarta se come desde el bloque, sin item: se mira con PlayerInteractEvent. Cabeza: skin de Misters111.
+     */
+    private static final class Diets extends HMEvent implements Listener {
+        private static final Set<Material> MEAT = EnumSet.of(Material.BEEF, Material.COOKED_BEEF, Material.PORKCHOP,
+                Material.COOKED_PORKCHOP, Material.CHICKEN, Material.COOKED_CHICKEN, Material.MUTTON,
+                Material.COOKED_MUTTON, Material.RABBIT, Material.COOKED_RABBIT, Material.RABBIT_STEW, Material.COD,
+                Material.COOKED_COD, Material.SALMON, Material.COOKED_SALMON, Material.TROPICAL_FISH,
+                Material.PUFFERFISH, Material.ROTTEN_FLESH);
+        private static final Set<Material> SOFT = EnumSet.of(Material.CAKE, Material.MUSHROOM_STEW,
+                Material.BEETROOT_SOUP, Material.RABBIT_STEW, Material.SUSPICIOUS_STEW, Material.HONEY_BOTTLE);
+        // {nombre, color, explicacion}; el orden es el de allowed()
+        private static final String[][] DIETS = {
+                {"Dieta Celíaca", "#E3C16F", "No puedes comer pan ni galletas."},
+                {"Dieta Proteica", "#C0392B", "Solo puedes comer carne (y pescado)."},
+                {"Dieta Vegetariana", "#27AE60", "No puedes comer nada de carne (ni pescado)."},
+                {"Dieta Blanda", "#F5CBA7", "Solo puedes comer tarta, sopas y miel."},
+                {"Dieta Líquida", "#F1C40F", "Solo puedes comer miel."}};
+        private final Map<UUID, Integer> diet = new ConcurrentHashMap<>();
+
+        Diets() {
+            super("maxi", "Dieta estricta", "Durante 10 minutos cada jugador tiene una dieta que debe seguir al pie de "
+                    + "la letra: cualquier otra comida le hará daño.", MEDIUM, 25, 49, 600);
+        }
+
+        // Maxi aun no tiene nametag: su cabeza es la skin de Misters111 (Nacho)
+        @Override
+        protected String owner() {
+            return "Misters111";
+        }
+
+        @Override
+        protected boolean available() { // desde el 70 casi toda comida ya hace daño (Nacho)
+            return GameManager.getInstance().getDay() < 70;
+        }
+
+        private static boolean allowed(int d, Material food) {
+            return switch (d) {
+                case 0 -> food != Material.BREAD && food != Material.COOKIE;
+                case 1 -> MEAT.contains(food);
+                case 2 -> !MEAT.contains(food);
+                case 3 -> SOFT.contains(food);
+                default -> food == Material.HONEY_BOTTLE;
+            };
+        }
+
+        @Override
+        protected void second(int elapsed) {
+            players().forEach(p -> diet.computeIfAbsent(p.getUniqueId(), u -> { // al empezar, o el que entra despues
+                int d = ThreadLocalRandom.current().nextInt(DIETS.length);
+                String c = "<" + DIETS[d][1] + ">";
+                p.showTitle(Title.title(MessageUtils.format(c + DIETS[d][0]), MessageUtils.format("<gray>" + DIETS[d][2]),
+                        Title.Times.times(Duration.ofMillis(500), Duration.ofSeconds(4), Duration.ofMillis(500))));
+                p.sendMessage(MessageUtils.format("<gray>Te tocó la " + c + "<bold>" + DIETS[d][0] + "</bold><gray>. "
+                        + c + DIETS[d][2]));
+                return d;
+            }));
+        }
+
+        private void ate(Player p, Material food) {
+            Integer d = diet.get(p.getUniqueId());
+            if (d == null || allowed(d, food)) return;
+            hurt(p, 4, DamageType.MAGIC);
+            p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_HURT_DROWN, 1f, 0.6f);
+            p.sendActionBar(MessageUtils.format("<" + DIETS[d][1] + ">Eso no está en tu " + DIETS[d][0] + "."));
+        }
+
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+        public void onEat(PlayerItemConsumeEvent e) {
+            if (EventManager.isActive(id) && e.getItem().getType().isEdible()) ate(e.getPlayer(), e.getItem().getType());
+        }
+
+        // Tarta (y tartas con vela): se come si el jugador tiene hambre o esta en creativo
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+        public void onCake(PlayerInteractEvent e) {
+            if (!EventManager.isActive(id) || e.getAction() != Action.RIGHT_CLICK_BLOCK || e.getClickedBlock() == null
+                    || e.getHand() != EquipmentSlot.HAND || e.getPlayer().getFoodLevel() >= 20) return;
+            Material m = e.getClickedBlock().getType();
+            if (m == Material.CAKE || Tag.CANDLE_CAKES.isTagged(m)) ate(e.getPlayer(), Material.CAKE);
+        }
+
+        @Override
+        protected void end() {
+            diet.clear();
         }
     }
 }

@@ -35,6 +35,7 @@ import org.bukkit.util.Vector;
 public class CelestialLifeListener implements Listener {
 
     private static final byte HAS = 1, LOST = 2;        // PDC del jugador
+    private static final byte REMOVED = 3;              // quitada con /hm celestial remove: la tarea no la vuelve a dar
     private static final byte ACTIVE = 1, DONE = 2;     // PDC del Overworld
     private static final int RESISTANCE = 99;           // Resistencia 100
 
@@ -83,7 +84,29 @@ public class CelestialLifeListener implements Listener {
     public static void end() {
         if (!active()) return;
         eventData().set(key("celestial_event"), PersistentDataType.BYTE, DONE);
-        for (Player p : Bukkit.getOnlinePlayers()) clear(p);
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (state(p) == HAS) AchievementListener.grant(p, "plot_armor");
+            clear(p);
+        }
+    }
+
+    /** /hm celestial add: devuelve el mensaje para el op. */
+    public static String add(Player p) {
+        if (!active()) return "<red>La vida celestial no está activa (solo mientras vive el primer Permadeath Demon).";
+        clear(p); // quita la Resistencia de la vida perdida
+        p.getPersistentDataContainer().set(key("celestial_life"), PersistentDataType.BYTE, HAS);
+        ScoreboardManager.getInstance().updateTabName(p);
+        MessageUtils.send(p, "<aqua><bold>❤ Has recibido una vida celestial.");
+        return "<green>Vida celestial dada a " + p.getName() + ".";
+    }
+
+    /** /hm celestial remove. */
+    public static String remove(Player p) {
+        if (!active()) return "<red>La vida celestial no está activa (solo mientras vive el primer Permadeath Demon).";
+        clear(p);
+        p.getPersistentDataContainer().set(key("celestial_life"), PersistentDataType.BYTE, REMOVED);
+        MessageUtils.send(p, "<aqua>Se te quitó la vida celestial.");
+        return "<green>Vida celestial quitada a " + p.getName() + ".";
     }
 
     private static void clear(Player p) {

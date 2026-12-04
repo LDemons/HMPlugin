@@ -228,7 +228,7 @@ final class MediumEvents {
     }
 
     /**
-     * A cada jugador le toca un tipo de mob al azar y tiene que buscar uno por el mundo y matarlo el mismo en 10 min;
+     * A cada jugador le toca un tipo de mob al azar y tiene que buscar uno por el mundo y matarlo el mismo en 20 min;
      * si no, -2 corazones durante 1 hora. TYPES existen del 30 al 80 (ningun dia los reemplaza del todo); zombies y
      * aranas solo antes del 40 (pasan a vindicators y aranas de cueva). Cada jugador recibe uno distinto.
      */
@@ -259,9 +259,9 @@ final class MediumEvents {
         }
 
         Target() {
-            super("objetivo", "Se busca", "A cada jugador le toca un mob al azar. Tiene 10 minutos para encontrar "
+            super("objetivo", "Se busca", "A cada jugador le toca un mob al azar. Tiene 20 minutos para encontrar "
                     + "uno por el mundo y matarlo él mismo, o jugará con 2 corazones menos durante 1 hora.",
-                    MEDIUM, 30, 39, 600);
+                    MEDIUM, 30, 39, 1200);
         }
 
         @Override
@@ -274,7 +274,7 @@ final class MediumEvents {
                     p.showTitle(Title.title(MessageUtils.format("<gold>Se busca"),
                             MessageUtils.format("<yellow>Mata a " + TYPES.get(type))));
                     p.sendMessage(MessageUtils.format("<gold>Tu objetivo: <yellow>" + TYPES.get(type)
-                            + "<gold>. Búscalo por el mundo y mátalo tú en 10 minutos."));
+                            + "<gold>. Búscalo por el mundo y mátalo tú en 20 minutos."));
                 } else if (elapsed % 10 == 0)
                     p.sendActionBar(MessageUtils.format("<gold>Se busca: <yellow>" + TYPES.get(type)));
             });

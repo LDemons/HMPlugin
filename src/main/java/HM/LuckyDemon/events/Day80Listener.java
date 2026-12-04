@@ -56,6 +56,12 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
 
+import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.text.Component;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.Arrays;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -67,7 +73,10 @@ public class Day80Listener implements Listener {
     private static final int MAX_FOOD = 10; // media barra
     private static final long FRIENDLY_HIT_MS = 10 * 60 * 1000L;
     private static final int BORDER_SIZE = 1000;
-    private static final long BORDER_SECONDS = 60 * 60;
+    private static final int BORDER_START_HOUR = 16; // como el contador del Orbe de Vida: de 16:00 a 00:00 (Nacho)
+    private static final BossBar borderBar = BossBar.bossBar(Component.empty(), 1f, BossBar.Color.RED,
+            BossBar.Overlay.PROGRESS);
+    private static boolean borderBarShown;
     private static final int STORM_TICKS = 20 * 60 * 60 * 24 * 365; // "para siempre": se renueva sola
 
     private int ticks;
@@ -176,17 +185,41 @@ public class Day80Listener implements Listener {
         }
     }
 
-    /** Una sola vez: el borde del Overworld baja a 1000 x 1000 (centro en el spawn) en 1 hora. */
+    /**
+     * Una sola vez: el día 80 a las 16:00 el borde del Overworld empieza a bajar a 1000 x 1000 (centro en el
+     * spawn) y llega a las 00:00, con una barra como la del Orbe de Vida. Si el server estaba apagado ese rato,
+     * se cierra en 1 minuto al día siguiente.
+     */
     private static void shrinkBorder() {
         World w = Bukkit.getWorlds().get(0);
-        if (w.getPersistentDataContainer().has(key("border_80"))) return;
-        w.getPersistentDataContainer().set(key("border_80"), PersistentDataType.BYTE, (byte) 1);
-        WorldBorder border = w.getWorldBorder();
-        if (border.getSize() <= BORDER_SIZE) return;
-        border.setCenter(w.getSpawnLocation());
-        border.setSize(BORDER_SIZE, BORDER_SECONDS);
-        Bukkit.broadcast(MessageUtils.format("<dark_red><bold>¡El borde del mundo se cierra!</bold> <red>En 1 hora "
-                + "quedará en 1000 x 1000 alrededor del spawn."));
+        var pdc = w.getPersistentDataContainer();
+        if (!pdc.has(key("border_80"))) {
+            int day = GameManager.getInstance().getDay();
+            if (day == DAY && LocalTime.now().getHour() < BORDER_START_HOUR) return;
+            pdc.set(key("border_80"), PersistentDataType.BYTE, (byte) 1);
+            WorldBorder border = w.getWorldBorder();
+            if (border.getSize() <= BORDER_SIZE) return;
+            long seconds = day == DAY ? java.time.Duration.between(LocalDateTime.now(),
+                    LocalDate.now().plusDays(1).atStartOfDay()).getSeconds() : 60;
+            pdc.set(key("border_80_end"), PersistentDataType.LONG, System.currentTimeMillis() + seconds * 1000);
+            border.setCenter(w.getSpawnLocation());
+            border.setSize(BORDER_SIZE, Math.max(1, seconds));
+            Bukkit.broadcast(MessageUtils.format("<dark_red><bold>¡El borde del mundo se cierra!</bold> <red>A las "
+                    + "00:00 quedará en 1000 x 1000 alrededor del spawn."));
+        }
+        long left = (pdc.getOrDefault(key("border_80_end"), PersistentDataType.LONG, 0L)
+                - System.currentTimeMillis()) / 1000;
+        if (left > 0) {
+            borderBar.name(MessageUtils.format(String.format("<red><bold>%02d:%02d:%02d</bold> para que el borde "
+                    + "llegue a 1000 x 1000 <gray>(ahora %d)", left / 3600, left % 3600 / 60, left % 60,
+                    (int) w.getWorldBorder().getSize())));
+            borderBar.progress(Math.max(0f, Math.min(1f, left / (float) ((24 - BORDER_START_HOUR) * 3600))));
+            for (Player p : Bukkit.getOnlinePlayers()) p.showBossBar(borderBar);
+            borderBarShown = true;
+        } else if (borderBarShown) {
+            for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(borderBar);
+            borderBarShown = false;
+        }
     }
 
     // ========== CADA 2 TICKS ==========
@@ -352,19 +385,37 @@ public class Day80Listener implements Listener {
         if (on() && e.getFoodLevel() > MAX_FOOD) e.setFoodLevel(MAX_FOOD);
     }
 
+    /** Agarrar experiencia hace daño: medio corazón por orbe (la invulnerabilidad de 0,5 s limita las rachas). */
+    @EventHandler(ignoreCancelled = true)
+    public void onXp(com.destroystokyo.paper.event.player.PlayerPickupExperienceEvent e) {
+        if (on()) e.getPlayer().damage(1.0);
+    }
+
+    /**
+     * Manzana Eterna: no se gasta. Con setReplacement se seguía gastando (Nacho), así que se cancela el comer (el
+     * servidor le devuelve el item al cliente) y se aplica a mano lo de una manzana dorada, con 1 min de cooldown.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEternalApple(PlayerItemConsumeEvent e) {
+        if (!HMItems.isItem(e.getItem(), "eternal_apple")) return;
+        e.setCancelled(true);
+        Player p = e.getPlayer();
+        p.setFoodLevel(Math.min(20, p.getFoodLevel() + 4));
+        p.setSaturation(Math.min(p.getFoodLevel(), p.getSaturation() + 9.6f));
+        p.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 100, 1));
+        p.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, 20 * 120, 0));
+        p.setCooldown(e.getItem(), 20 * 60);
+        p.getWorld().playSound(p.getLocation(), Sound.ENTITY_PLAYER_BURP, 0.5f, 1f);
+    }
+
     /**
      * Manzanas doradas normales (no la Super/Hyper ni la Eterna): no curan (sin Regeneración ni Absorción) y dan
-     * Resistencia IV 30 s. La Manzana Eterna no se gasta (el cooldown de 1 min lo pone el propio item).
+     * Resistencia IV 30 s.
      */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onEat(PlayerItemConsumeEvent e) {
         if (!on() || e.getItem().getType() != Material.GOLDEN_APPLE) return;
         Player p = e.getPlayer();
-        if (HMItems.isItem(e.getItem(), "eternal_apple")) {
-            e.setReplacement(e.getItem().asOne());
-            p.setCooldown(e.getItem(), 20 * 60);
-            return;
-        }
         if (e.getItem().hasItemMeta() && (e.getItem().getItemMeta().getPersistentDataContainer().has(key("gap_type"))
                 || e.getItem().getItemMeta().getPersistentDataContainer().has(key("permadeath_item")))) return;
         Bukkit.getScheduler().runTask(HMPlugin.getInstance(), () -> {

@@ -164,6 +164,13 @@ public class GameManager {
             }
         }
 
+        // DÍA 75: todos a 1 vida (LivesManager.getLives); el tab se redibuja con el corazon rojo
+        if ((day >= LivesManager.ONE_LIFE_DAY) != (previousDay >= LivesManager.ONE_LIFE_DAY)) {
+            Bukkit.getOnlinePlayers().forEach(ScoreboardManager.getInstance()::updateTabName);
+            if (day >= LivesManager.ONE_LIFE_DAY)
+                Bukkit.broadcast(MessageUtils.format("<dark_red><bold>Día 75: <red>todos quedan a 1 vida."));
+        }
+
         // DÍA 40: Aplicar slots bloqueados (sin anuncio)
         if (day >= 40 && previousDay < 40) {
             HM.LuckyDemon.events.Day40InventoryListener.applyToAllPlayers();

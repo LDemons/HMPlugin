@@ -85,9 +85,10 @@ public final class Credits implements Listener {
     private static BukkitTask task;
     private static String playing;
     private static ItemDisplay camera; // display vacio: un armor stand invisible se ve en espectador
-    private static double shotAngle, shotScale; // encuadre de la toma actual, elegido para no quedar dentro de bloques
+    private static double shotAngle, shotScale, shotLift; // encuadre de la toma actual, elegido para no quedar dentro de bloques
     private static boolean detaching;
     private static final Set<UUID> watching = new HashSet<>();
+    private static final Map<UUID, Integer> arrived = new HashMap<>(); // tick del ultimo teleport a la camara
     private static final List<Chunk> tickets = new ArrayList<>();
     private static NamespacedKey returnKey;
 
@@ -449,18 +450,22 @@ public final class Credits implements Listener {
     /** Busca angulo y distancia donde toda la vuelta quede en el aire y con vista libre al punto. */
     private static void frame(Card c) {
         double base = Math.floorMod(c.at().hashCode(), 360) / 180.0 * Math.PI;
-        for (double scale : new double[]{1, 0.75, 0.5, 0.3})
-            for (int i = 0; i < 12; i++) {
-                shotAngle = base + i * Math.PI / 6;
-                shotScale = scale;
-                if (clear(c)) return;
-            }
+        // Si ninguna sirve (cerrado o lleno de picos), se sube toda la toma
+        for (double lift : new double[]{0, 10, 25, 50})
+            for (double scale : new double[]{1, 0.75, 0.5, 0.3})
+                for (int i = 0; i < 12; i++) {
+                    shotAngle = base + i * Math.PI / 6;
+                    shotScale = scale;
+                    shotLift = lift;
+                    if (clear(c)) return;
+                }
         shotAngle = base;
         shotScale = 1;
+        shotLift = 50;
     }
 
     private static boolean clear(Card c) {
-        Location target = c.at().clone().add(0, 1, 0);
+        Location target = c.at().clone().add(0, 1 + shotLift, 0);
         for (int i = 0; i <= 4; i++) {
             Location pos = camPos(c, i / 4.0);
             if (!pos.getBlock().isPassable() || pos.getBlock().isLiquid()) return false;
@@ -477,20 +482,33 @@ public final class Credits implements Listener {
 
     private static Location camPos(Card c, double progress) {
         double a = shotAngle + SWEEP * progress, r = c.r() * shotScale;
-        Location pos = c.at().clone().add(Math.cos(a) * r, c.h() * shotScale + c.rise() * progress, Math.sin(a) * r);
-        return pos.setDirection(c.at().toVector().subtract(pos.toVector()).add(new Vector(0, 1, 0)));
+        Location at = c.at().clone().add(0, shotLift, 0);
+        Location pos = at.clone().add(Math.cos(a) * r, c.h() * shotScale + c.rise() * progress, Math.sin(a) * r);
+        return pos.setDirection(at.toVector().subtract(pos.toVector()).add(new Vector(0, 1, 0)));
     }
 
     /** Espectador pegado a la camara; si sale con shift o la camara cambio de mundo, se lo vuelve a pegar. */
     private static void follow(Player p) {
         if (!watching.contains(p.getUniqueId())) return;
-        if (p.getSpectatorTarget() == camera) return;
+        int since = Bukkit.getCurrentTick() - arrived.getOrDefault(p.getUniqueId(), -1000);
+        if (p.getSpectatorTarget() == camera) {
+            // Tras cambiar de mundo el cliente puede seguir cargando e ignorar la camara (se quedaba pegada en el
+            // Nether); el server cree que ya la sigue, asi que se le vuelve a mandar un par de veces
+            if (since == 40 || since == 100) {
+                detaching = true;
+                p.setSpectatorTarget(null);
+                detaching = false;
+                p.setSpectatorTarget(camera);
+            }
+            return;
+        }
         if (p.getWorld() != camera.getWorld() || p.getLocation().distanceSquared(camera.getLocation()) > 1024) {
             detaching = true;
             p.setSpectatorTarget(null);
             detaching = false;
             p.teleport(camera.getLocation());
-        } else if (camera.getTrackedBy().contains(p)) {
+            arrived.put(p.getUniqueId(), Bukkit.getCurrentTick());
+        } else if (since >= 10 && camera.getTrackedBy().contains(p)) {
             // Solo cuando el cliente ya tiene la entidad: si no, ignora la orden y la camara se queda quieta
             p.setSpectatorTarget(camera);
         }
@@ -592,6 +610,7 @@ public final class Credits implements Listener {
                 text("Día " + GameManager.getInstance().getDay() + " · " + all.size() + " participantes", NamedTextColor.GRAY, false),
                 surface(over, 0, 0), 35, 25, 0, false, false));
         cards.addAll(thanks(over));
+        cards.addAll(dimensions()); // antes que los caidos: order() es estable, la presentacion abre cada dimension
 
         // Ultima muerte sin vidas de cada uno (registro de StatsManager, por nombre)
         Map<String, Map<?, ?>> lastDeath = new HashMap<>();
@@ -611,7 +630,6 @@ public final class Credits implements Listener {
             cards.add(site(head(p, NamedTextColor.WHITE), sub, deathPlace(p, e), false, false));
         }
 
-        cards.addAll(dimensions());
 
         if (alive.size() == 1)
             cards.add(site(head(alive.get(0), NamedTextColor.GOLD), text("Campeón del HM", NamedTextColor.GOLD, true),
@@ -645,6 +663,7 @@ public final class Credits implements Listener {
                 text("Día 81 · " + FAKE_NAMES.length + " participantes", NamedTextColor.GRAY, false),
                 surface(over, 0, 0), 35, 25, 0, false, false));
         cards.addAll(thanks(over));
+        cards.addAll(dimensions()); // antes que los caidos: order() es estable, la presentacion abre cada dimension
         int day = 2;
         for (int i = 0; i < FAKE_NAMES.length - 1; i++) {
             day += r.nextInt(2, 10);
@@ -657,7 +676,6 @@ public final class Credits implements Listener {
             cards.add(site(fakeHead(name, NamedTextColor.WHITE),
                     deathLine(Math.min(day, 80), name + " " + FAKE_DEATHS[r.nextInt(FAKE_DEATHS.length)]), at, false, false));
         }
-        cards.addAll(dimensions());
         cards.add(site(fakeHead(FAKE_NAMES[FAKE_NAMES.length - 1], NamedTextColor.GOLD),
                 text("Campeón del HM", NamedTextColor.GOLD, true), spawn, true, true));
         cards.add(statsCard(137, 12, 431));
@@ -665,21 +683,21 @@ public final class Credits implements Listener {
         return cards;
     }
 
-    /** Nether, End, The Beginning y The Labyrinth (si existen). */
+    /** Nether, End, The Beginning y The Labyrinth (si existen), sin nombre (Nacho). */
     private static List<Card> dimensions() {
         List<Card> cards = new ArrayList<>();
         World nether = env(World.Environment.NETHER);
-        if (nether != null) cards.add(new Card(text("El Nether", NamedTextColor.RED, true), Component.empty(),
+        if (nether != null) cards.add(new Card(Component.empty(), Component.empty(),
                 netherFloor(nether, 0, 0), 10, 4, 0, false, false));
         World end = endWorld();
-        if (end != null) cards.add(new Card(text("El End", NamedTextColor.LIGHT_PURPLE, true), Component.empty(),
+        if (end != null) cards.add(new Card(Component.empty(), Component.empty(),
                 surface(end, 0, 0), 45, 30, 0, false, false));
         World beginning = Bukkit.getWorld(BeginningManager.WORLD_NAME);
-        if (beginning != null) cards.add(new Card(text("The Beginning", NamedTextColor.DARK_PURPLE, true),
+        if (beginning != null) cards.add(new Card(Component.empty(),
                 Component.empty(), new Location(beginning, 50, 140, 50), 25, 12, 0, false, false));
         World labyrinth = Bukkit.getWorld(LabyrinthManager.WORLD_NAME);
-        if (labyrinth != null) cards.add(new Card(text("The Labyrinth", NamedTextColor.GREEN, true),
-                Component.empty(), new Location(labyrinth, 30.5, 65, 30.5), 30, 18, 0, false, false));
+        if (labyrinth != null) cards.add(new Card(Component.empty(),
+                Component.empty(), new Location(labyrinth, 30.5, 78, 30.5), 30, 2, 0, false, false)); // casi horizontal: se ven las murallas
         return cards;
     }
 
@@ -739,8 +757,12 @@ public final class Credits implements Listener {
         return l != null && l.getWorld() != null ? l : Bukkit.getWorlds().get(0).getSpawnLocation();
     }
 
+    // El punto mas alto a 8 bloques: en un pozo (p. ej. cavado por el dragon) la camara quedaba dentro de la roca
     private static Location surface(World w, int x, int z) {
-        return new Location(w, x + 0.5, w.getHighestBlockYAt(x, z) + 1, z + 0.5);
+        int y = w.getMinHeight();
+        for (int dx = -8; dx <= 8; dx += 4)
+            for (int dz = -8; dz <= 8; dz += 4) y = Math.max(y, w.getHighestBlockYAt(x + dx, z + dz));
+        return new Location(w, x + 0.5, y + 1, z + 0.5);
     }
 
     // Primer hueco con suelo bajando desde el techo del Nether

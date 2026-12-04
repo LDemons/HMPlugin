@@ -102,6 +102,7 @@ final class EasyEvents {
                         if (Bukkit.getCurrentTick() % 5 != 0) return;
                         players().filter(EasyEvents::looksAtMoon).findFirst().ifPresent(p -> {
                             seen = true;
+                            HM.LuckyDemon.events.AchievementListener.grant(p, "auuuuuu"); // muera o le salte un totem
                             hurt(p, 1_000_000, DamageType.GENERIC);
                             Bukkit.broadcast(MessageUtils.format("<dark_red>" + p.getName()
                                     + " miró a la luna. <gray>Se acabó " + name + "."));

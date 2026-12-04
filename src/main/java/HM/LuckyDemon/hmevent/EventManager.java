@@ -162,6 +162,8 @@ public final class EventManager implements Listener {
         }
         if (tandas <= 0 || launching || EventSlot.isSpinning() || HM.LuckyDemon.utils.Credits.running() || System.currentTimeMillis() - lastFire < TANDA_GAP_MS)
             return;
+        // Antes del 75 no se juntan: espera a que acabe el que dura (la Luna asesina no cuenta, puede durar dias)
+        if (day < REPEAT_DAY && timedActive()) return;
 
         // La mayor cantidad de jugadores: todos los que tienen vidas; desde las 20:00 basta la mitad y desde las 23:00 uno
         List<OfflinePlayer> aliveList = Participants.alive();
@@ -261,6 +263,8 @@ public final class EventManager implements Listener {
             a.ev.second(a.elapsed);
             if ((a.ev.seconds > 0 && a.elapsed >= a.ev.seconds) || a.ev.done()) {
                 a.ev.finish();
+                EasyEvents.players().filter(p -> !diedInEvent.contains(p.getUniqueId()))
+                        .forEach(HM.LuckyDemon.events.AchievementListener::eventSurvived);
                 stop(a);
                 continue;
             }
@@ -386,11 +390,21 @@ public final class EventManager implements Listener {
         return Component.text(sb.toString()).font(BACK);
     }
 
-    // Ancho en la fuente del juego (MinecraftFont es la de los mapas: mismos anchos); negrita +1 por letra
+    // Avance real (con el +1) de las letras que la fuente de los mapas mide distinto que el juego (comparado con
+    // ascii.png y accented.png de 26.3): las tildes median 3 de mas y el recordatorio se corria a la izquierda
+    private static final Map<Character, Integer> REAL_WIDTH = Map.ofEntries(
+            Map.entry('"', 4), Map.entry('\'', 2), Map.entry('(', 4), Map.entry(')', 4), Map.entry('*', 4),
+            Map.entry('`', 3), Map.entry('{', 4), Map.entry('}', 4), Map.entry('·', 2),
+            Map.entry('Á', 6), Map.entry('É', 6), Map.entry('Í', 4), Map.entry('Ó', 6), Map.entry('Ú', 6),
+            Map.entry('Ñ', 6), Map.entry('á', 6), Map.entry('é', 6), Map.entry('í', 3), Map.entry('ó', 6),
+            Map.entry('ú', 6), Map.entry('ñ', 6), Map.entry('ü', 6));
+
+    // Ancho en la fuente del juego (MinecraftFont es la de los mapas, casi los mismos anchos); negrita +1 por letra
     public static int width(String s, boolean bold) {
         int w = 0;
         for (char c : s.toCharArray()) {
-            if (c == '·') { w += 3 + (bold ? 1 : 0); continue; } // no esta en la fuente de los mapas
+            Integer real = REAL_WIDTH.get(c);
+            if (real != null) { w += real + (bold ? 1 : 0); continue; }
             MapFont.CharacterSprite sprite = MinecraftFont.Font.getChar(c);
             w += (sprite == null ? 5 : sprite.getWidth()) + 1 + (bold ? 1 : 0);
         }
@@ -457,7 +471,10 @@ public final class EventManager implements Listener {
     // ignoreCancelled: la vida celestial cancela la muerte y esa no cuenta
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDeath(PlayerDeathEvent e) {
-        if (launching || !active.isEmpty()) diedInEvent.add(e.getPlayer().getUniqueId());
+        if (launching || !active.isEmpty()) {
+            diedInEvent.add(e.getPlayer().getUniqueId());
+            HM.LuckyDemon.events.AchievementListener.diedInEvent(e.getPlayer());
+        }
     }
 
     @EventHandler

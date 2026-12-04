@@ -23,8 +23,12 @@ public class LivesManager {
      * Obtiene las vidas restantes de un jugador
      */
     public int getLives(OfflinePlayer player) {
-        return HMPlugin.getInstance().getConfig().getInt("player_lives." + player.getUniqueId().toString(), MAX_LIVES);
+        int lives = HMPlugin.getInstance().getConfig().getInt("player_lives." + player.getUniqueId().toString(), MAX_LIVES);
+        // Dia 75: todos quedan a 1 vida (lo guardado no se toca: si se vuelve a un dia anterior, vuelven sus vidas)
+        return GameManager.getInstance().getDay() >= ONE_LIFE_DAY ? Math.min(lives, 1) : lives;
     }
+
+    public static final int ONE_LIFE_DAY = 75;
 
     /**
      * Establece las vidas de un jugador
