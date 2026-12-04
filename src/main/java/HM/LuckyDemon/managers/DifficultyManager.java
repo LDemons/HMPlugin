@@ -177,7 +177,7 @@ public class DifficultyManager {
                             && !HM.LuckyDemon.labyrinth.LabyrinthManager.isLabyrinth(w)) { // en el laberinto se pausa
                         org.bukkit.NamespacedKey witherKey = new org.bukkit.NamespacedKey(plugin, "wither_timer");
                         int secs = player.getPersistentDataContainer().getOrDefault(witherKey,
-                                org.bukkit.persistence.PersistentDataType.INTEGER, 0) + 2;
+                                org.bukkit.persistence.PersistentDataType.INTEGER, 0) + 2 * HM.LuckyDemon.hmevent.EventManager.timerSpeed();
                         if (secs >= 60 * 60) {
                             secs = 0;
                             ((org.bukkit.entity.Wither) w.spawnEntity(player.getLocation().add(0, 5, 0),

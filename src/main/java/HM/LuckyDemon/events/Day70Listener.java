@@ -181,7 +181,7 @@ public class Day70Listener implements Listener {
         Location before = lastPos.put(p.getUniqueId(), now);
         boolean still = before != null && before.getWorld() == now.getWorld() && before.distanceSquared(now) < 0.01
                 && before.getYaw() == now.getYaw() && before.getPitch() == now.getPitch();
-        int secs = still ? idle.getOrDefault(p.getUniqueId(), 0) + 1 : 0;
+        int secs = still ? idle.getOrDefault(p.getUniqueId(), 0) + HM.LuckyDemon.hmevent.EventManager.timerSpeed() : 0;
         idle.put(p.getUniqueId(), secs);
         // 5 min (1 desde el 80) quieto: se ahoga como bajo el agua (1 corazón por segundo) hasta que se mueva
         if (secs >= afkAfter() && playing(p)) {
@@ -191,7 +191,7 @@ public class Day70Listener implements Listener {
 
     /** Suma 1 s; si llega al límite vuelve a 0 y devuelve true. */
     private static boolean advance(Player p, String name, int every) {
-        int secs = timer(p, name) + 1;
+        int secs = timer(p, name) + HM.LuckyDemon.hmevent.EventManager.timerSpeed(); // Fast Forward: x10
         boolean done = secs >= every;
         p.getPersistentDataContainer().set(key(name), PersistentDataType.INTEGER, done ? 0 : secs);
         return done;
@@ -209,7 +209,8 @@ public class Day70Listener implements Listener {
             }
         }
         // Yunque cada 10 min, avisado con un sonido 5 s antes
-        if (timer(p, "anvil_timer") == ANVIL_EVERY - 5) {
+        int anvil = timer(p, "anvil_timer"); // con Fast Forward se salta de 10 en 10
+        if (anvil <= ANVIL_EVERY - 5 && anvil + HM.LuckyDemon.hmevent.EventManager.timerSpeed() > ANVIL_EVERY - 5) {
             p.getWorld().playSound(p.getLocation(), Sound.BLOCK_ANVIL_LAND, 1f, 0.5f); // solo el sonido avisa
         }
         if (advance(p, "anvil_timer", ANVIL_EVERY)) {

@@ -1,6 +1,7 @@
 package HM.LuckyDemon.hmevent;
 
 import HM.LuckyDemon.HMPlugin;
+import HM.LuckyDemon.managers.GameManager;
 import HM.LuckyDemon.utils.EventSlot;
 import HM.LuckyDemon.utils.MessageUtils;
 import com.destroystokyo.paper.event.player.PlayerJumpEvent;
@@ -223,74 +224,81 @@ final class MediumEvents {
         }
     }
 
-    /** A cada jugador le sale un mob con Glowing que tiene que matar el; si no, -2 corazones durante 1 hora. */
+    /**
+     * A cada jugador le toca un tipo de mob al azar y tiene que buscar uno por el mundo y matarlo el mismo en 10 min;
+     * si no, -2 corazones durante 1 hora. TYPES existen del 30 al 80 (ningun dia los reemplaza del todo); zombies y
+     * aranas solo antes del 40 (pasan a vindicators y aranas de cueva). Cada jugador recibe uno distinto.
+     */
     private static final class Target extends HMEvent implements Listener {
-        private static final EntityType[] TYPES = {EntityType.HUSK, EntityType.VINDICATOR, EntityType.WITCH,
-                EntityType.PILLAGER, EntityType.SPIDER}; // ninguno se quema con el sol
-        private final Map<UUID, UUID> mobs = new HashMap<>(); // jugador -> su objetivo
+        private static final Map<EntityType, String> TYPES = Map.ofEntries(Map.entry(EntityType.CREEPER, "un Creeper"),
+                Map.entry(EntityType.SKELETON, "un Esqueleto"), Map.entry(EntityType.ENDERMAN, "un Enderman"),
+                Map.entry(EntityType.WITCH, "una Bruja"), Map.entry(EntityType.SLIME, "un Slime"),
+                Map.entry(EntityType.DROWNED, "un Ahogado"), Map.entry(EntityType.BLAZE, "un Blaze"),
+                Map.entry(EntityType.MAGMA_CUBE, "un Cubo de Magma"), Map.entry(EntityType.GHAST, "un Ghast"),
+                Map.entry(EntityType.PILLAGER, "un Saqueador"), Map.entry(EntityType.ZOMBIE, "un Zombie"),
+                Map.entry(EntityType.SPIDER, "una Araña"));
+        private static final Set<EntityType> BEFORE_40 = Set.of(EntityType.ZOMBIE, EntityType.SPIDER);
+        private final Map<UUID, EntityType> wanted = new HashMap<>(); // jugador -> tipo que tiene que matar
         private final Set<UUID> done = new HashSet<>();
+        private final List<EntityType> pool = new ArrayList<>(); // tipos que quedan sin repartir
+
+        // Uno distinto por jugador; si hay mas jugadores que tipos, se vuelve a barajar la lista
+        private EntityType nextType() {
+            if (pool.isEmpty()) {
+                int day = GameManager.getInstance().getDay();
+                List<EntityType> types = TYPES.keySet().stream().filter(t -> day < 40 || !BEFORE_40.contains(t)).toList();
+                pool.addAll(types);
+                pool.removeAll(wanted.values());
+                if (pool.isEmpty()) pool.addAll(types);
+                Collections.shuffle(pool);
+            }
+            return pool.removeLast();
+        }
 
         Target() {
-            super("objetivo", "Se busca", "A cada jugador le sale un mob que brilla y que tiene que matar él mismo "
-                    + "en 5 minutos, o jugará con 2 corazones menos durante 1 hora.", MEDIUM, 30, 39, 300);
+            super("objetivo", "Se busca", "A cada jugador le toca un mob al azar. Tiene 10 minutos para encontrar "
+                    + "uno por el mundo y matarlo él mismo, o jugará con 2 corazones menos durante 1 hora.",
+                    MEDIUM, 30, 39, 600);
         }
 
         @Override
         protected void second(int elapsed) {
             players().filter(p -> !done.contains(p.getUniqueId())).forEach(p -> {
-                UUID id = mobs.get(p.getUniqueId());
-                Entity m = id == null ? null : Bukkit.getEntity(id);
-                if (m != null && m.isValid()) {
-                    if (!m.getWorld().equals(p.getWorld()) || m.getLocation().distanceSquared(p.getLocation()) > 64 * 64)
-                        m.teleport(near(p, 8, 12));
-                    return;
-                }
-                EntityType type = TYPES[ThreadLocalRandom.current().nextInt(TYPES.length)];
-                Entity spawned = p.getWorld().spawnEntity(near(p, 6, 10), type);
-                spawned.customName(MessageUtils.format("<gold>Objetivo de " + p.getName()));
-                spawned.setCustomNameVisible(true);
-                spawned.setGlowing(true);
-                spawned.setPersistent(false);
-                mark(spawned);
-                if (spawned instanceof Mob mob) {
-                    mob.setRemoveWhenFarAway(false);
-                    mob.setTarget(p);
-                }
-                if (id == null) p.sendActionBar(MessageUtils.format("<gold>Mata a tu objetivo: el mob que brilla."));
-                mobs.put(p.getUniqueId(), spawned.getUniqueId());
+                EntityType type = wanted.get(p.getUniqueId());
+                if (type == null) { // al empezar, o el que entra despues
+                    type = nextType();
+                    wanted.put(p.getUniqueId(), type);
+                    p.showTitle(Title.title(MessageUtils.format("<gold>Se busca"),
+                            MessageUtils.format("<yellow>Mata a " + TYPES.get(type))));
+                    p.sendMessage(MessageUtils.format("<gold>Tu objetivo: <yellow>" + TYPES.get(type)
+                            + "<gold>. Búscalo por el mundo y mátalo tú en 10 minutos."));
+                } else if (elapsed % 10 == 0)
+                    p.sendActionBar(MessageUtils.format("<gold>Se busca: <yellow>" + TYPES.get(type)));
             });
         }
 
         @EventHandler
         public void onDeath(EntityDeathEvent e) {
             if (!EventManager.isActive(id)) return;
-            UUID dead = e.getEntity().getUniqueId();
-            mobs.entrySet().removeIf(en -> {
-                if (!en.getValue().equals(dead)) return false;
-                Player k = e.getEntity().getKiller();
-                if (k != null && k.getUniqueId().equals(en.getKey())) {
-                    done.add(k.getUniqueId());
-                    k.sendActionBar(MessageUtils.format("<green>Mataste a tu objetivo."));
-                    return false;
-                }
-                return true; // lo mato otro o murio solo: sale uno nuevo
-            });
+            Player k = e.getEntity().getKiller();
+            if (k == null || done.contains(k.getUniqueId()) || wanted.get(k.getUniqueId()) != e.getEntity().getType())
+                return;
+            done.add(k.getUniqueId());
+            k.sendActionBar(MessageUtils.format("<green>Mataste a tu objetivo. Sobreviviste."));
+            k.playSound(k.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
         }
 
         @Override
         protected void finish() {
-            players().filter(p -> mobs.containsKey(p.getUniqueId()) && !done.contains(p.getUniqueId()))
+            players().filter(p -> wanted.containsKey(p.getUniqueId()) && !done.contains(p.getUniqueId()))
                     .forEach(p -> EventPenalty.add(p, 2, System.currentTimeMillis() + EventPenalty.HOUR,
                             "No mataste a tu objetivo: 2 corazones menos durante 1 hora."));
         }
 
         @Override
         protected void end() {
-            mobs.values().forEach(id -> {
-                Entity m = Bukkit.getEntity(id);
-                if (m != null) m.remove();
-            });
-            mobs.clear();
+            wanted.clear();
+            pool.clear();
             done.clear();
         }
     }
@@ -348,29 +356,44 @@ final class MediumEvents {
 
     // ---------------- 25-49 ----------------
 
-    /** 5 min para llegar a 0 0, 2 min ahi y despues 3 min ciegos con creepers de 1 de vida alrededor. */
+    /**
+     * 5 min para llegar a 0 0; al acabar gira la tragamonedas con la segunda parte ("¿Está detrás mío, cierto?") y
+     * al cerrarse 3 min ciegos con creepers de 1 de vida alrededor. Fuera de 0 0 hace daño desde los 5 min.
+     */
     private static final class Center extends HMEvent {
-        private static final int RADIUS = 20, ARRIVE = 300, STAY = 420;
+        private static final int RADIUS = 20, ARRIVE = 300;
+        private static final String PART2_NAME = "¿Está detrás mío, cierto?";
+        private static final String PART2 = "Durante 3 minutos no salgan de 0 0: estarán ciegos y aparecerán "
+                + "creepers a su alrededor.";
+        private boolean part2;
 
         Center() {
             super("centro", "Punto de encuentro", "Tienen 5 minutos para llegar a 0 0 del Overworld o empezarán a "
-                    + "recibir daño.", MEDIUM, 25, 49, 600); // la segunda parte (ciegos con creepers) es sorpresa
+                    + "recibir daño.", MEDIUM, 25, 49, 480); // la segunda parte se anuncia aparte
+        }
+
+        // tras reiniciar el server se pierde part2: pasado el giro cuenta como empezada
+        private boolean part2(int elapsed) {
+            return part2 || elapsed > ARRIVE + 30;
+        }
+
+        @Override
+        protected String description(int elapsed) {
+            return part2(elapsed) ? description + " " + PART2 : description;
         }
 
         @Override
         protected void second(int elapsed) {
             if (elapsed < ARRIVE) return;
+            if (elapsed == ARRIVE && !EventSlot.spin(null, PART2_NAME, PART2, () -> part2 = EventManager.isActive(id))) {
+                EventSlot.announce(null, PART2_NAME, PART2); // ya giraba otra: solo el anuncio
+                part2 = true;
+            }
             World ow = Bukkit.getWorlds().get(0);
             players().filter(p -> !p.getWorld().equals(ow)
                             || p.getX() * p.getX() + p.getZ() * p.getZ() > RADIUS * RADIUS)
                     .forEach(p -> hurt(p, 2, DamageType.GENERIC));
-            if (elapsed < STAY) return;
-            if (elapsed == STAY) players().forEach(p -> {
-                p.showTitle(Title.title(MessageUtils.format("<dark_red>Segunda parte"),
-                        MessageUtils.format("<red>No salgan de 0 0"),
-                        Title.Times.times(Duration.ofMillis(250), Duration.ofSeconds(3), Duration.ofMillis(500))));
-                p.playSound(p.getLocation(), Sound.ENTITY_ELDER_GUARDIAN_CURSE, 1f, 0.6f);
-            });
+            if (!part2(elapsed)) return;
             players().forEach(p -> {
                 p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 60, 0, false, false, true));
                 if (ThreadLocalRandom.current().nextInt(8) == 0) EasyEvents.creeper(near(p, 3, 6));
@@ -380,15 +403,18 @@ final class MediumEvents {
         @Override
         protected float progress(int elapsed) {
             return elapsed < ARRIVE ? 1f - elapsed / (float) ARRIVE
-                    : elapsed < STAY ? 1f // sin cuenta atras: no se sabe cuando llega la segunda parte
-                    : 1f - (elapsed - STAY) / (float) (seconds - STAY);
+                    : 1f - (elapsed - ARRIVE) / (float) (seconds - ARRIVE);
         }
 
         @Override
         protected String label(int elapsed) {
             return elapsed < ARRIVE ? name + ": llega a 0 0 <white>" + time(ARRIVE - elapsed)
-                    : elapsed < STAY ? name + ": quédate en 0 0"
-                    : name + ": segunda parte <white>" + time(seconds - elapsed);
+                    : PART2_NAME + " <white>" + time(seconds - elapsed);
+        }
+
+        @Override
+        protected void end() {
+            part2 = false;
         }
     }
 

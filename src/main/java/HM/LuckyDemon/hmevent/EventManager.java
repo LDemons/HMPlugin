@@ -29,6 +29,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityAirChangeEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.map.MapFont;
@@ -138,6 +139,16 @@ public final class EventManager implements Listener {
         return instance != null && instance.active.containsKey(id);
     }
 
+    /** Fast Forward: cuantos segundos avanzan los temporizadores por segundo. */
+    public static int timerSpeed() {
+        return isActive("fastforward") ? 10 : 1;
+    }
+
+    /** Dimensiones toxicas e in extrema res: The Beginning abierto aunque haya Death Train. */
+    public static boolean opensBeginning() {
+        return isActive("toxico") || isActive("extrema");
+    }
+
     // ---------------- Sorteo ----------------
 
     private void minute() {
@@ -168,7 +179,7 @@ public final class EventManager implements Listener {
     }
 
     private List<HMEvent> eligible(int day) {
-        return events.values().stream().filter(e -> e.minDay <= day && day <= e.maxDay && !used.contains(e.id)).toList();
+        return events.values().stream().filter(e -> e.minDay <= day && day <= e.maxDay && !used.contains(e.id) && e.available()).toList();
     }
 
     // Los que estan por acabar su rango pesan mas: el ultimo dia de su rango sale seguro
@@ -199,7 +210,7 @@ public final class EventManager implements Listener {
 
     private void pick(int tier, List<HMEvent> list) {
         List<HMEvent> options = events.values().stream()
-                .filter(e -> e.tier == tier && !active.containsKey(e.id) && !list.contains(e)).toList();
+                .filter(e -> e.tier == tier && !active.containsKey(e.id) && !list.contains(e) && e.available()).toList();
         if (!options.isEmpty()) list.add(options.get(ThreadLocalRandom.current().nextInt(options.size())));
     }
 
@@ -278,6 +289,14 @@ public final class EventManager implements Listener {
             participants.clear();
             PlayerListener.releaseEventDead();
         }
+        if (!launching && active.isEmpty()) diedInEvent.clear();
+    }
+
+    // Quien muere durante un evento no recibe sus castigos (morir ya es castigo); se limpia al no quedar eventos
+    private static final Set<UUID> diedInEvent = new HashSet<>();
+
+    public static boolean diedDuringEvent(UUID id) {
+        return diedInEvent.contains(id);
     }
 
     /** Mientras gira la tragamonedas o dura un evento con tiempo, los que mueren esperan en espectador. */
@@ -399,7 +418,7 @@ public final class EventManager implements Listener {
         if (launching || EventSlot.isSpinning()) return "Ya hay un evento de dificultad girando.";
         HMEvent ev;
         if (id == null) {
-            List<HMEvent> options = events.values().stream().filter(e -> !active.containsKey(e.id)).toList();
+            List<HMEvent> options = events.values().stream().filter(e -> !active.containsKey(e.id) && e.available()).toList();
             if (options.isEmpty()) return "Todos los eventos ya están activos.";
             ev = options.get(ThreadLocalRandom.current().nextInt(options.size()));
         } else {
@@ -432,6 +451,12 @@ public final class EventManager implements Listener {
         left.remove(e.getPlayer().getUniqueId());
         active.values().stream().filter(a -> a.ev.bar()).forEach(a -> e.getPlayer().showBossBar(a.bar));
         if (reminderShown) e.getPlayer().showBossBar(reminder);
+    }
+
+    // ignoreCancelled: la vida celestial cancela la muerte y esa no cuenta
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onDeath(PlayerDeathEvent e) {
+        if (launching || !active.isEmpty()) diedInEvent.add(e.getPlayer().getUniqueId());
     }
 
     @EventHandler

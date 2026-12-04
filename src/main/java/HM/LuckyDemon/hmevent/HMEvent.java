@@ -26,6 +26,11 @@ public abstract class HMEvent {
     protected void second(int elapsed) {
     }
 
+    /** false: no sale en el sorteo (in extrema res antes de matar al dragon). /hm evento <id> lo lanza igual. */
+    protected boolean available() {
+        return true;
+    }
+
     /** Cada tick. */
     protected void tick() {
     }

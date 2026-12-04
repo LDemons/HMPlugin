@@ -113,7 +113,8 @@ public class BeginningManager implements Listener {
 
     /** Cerrado durante el Death Train (desde el dia 50, como en el original). La lluvia normal no lo cierra. */
     public boolean isClosed() {
-        return GameManager.getInstance().getDay() >= ENTER_DAY && isDeathTrain();
+        return GameManager.getInstance().getDay() >= ENTER_DAY && isDeathTrain()
+                && !HM.LuckyDemon.hmevent.EventManager.opensBeginning();
     }
 
     /** Hay Death Train: tormenta en el Overworld que empezo por una muerte (la lluvia normal no cuenta). */
@@ -133,7 +134,8 @@ public class BeginningManager implements Listener {
             Bukkit.broadcast(MessageUtils.format("<red>¡Ha comenzado el modo UHC! <gray>(sin regeneración natural hasta que acabe el Death Train)"));
         }
         overworld().getPersistentDataContainer().set(deathTrainKey, PersistentDataType.BYTE, (byte) 1);
-        if (world == null || GameManager.getInstance().getDay() < ENTER_DAY || world.getPlayers().isEmpty()) return;
+        if (world == null || GameManager.getInstance().getDay() < ENTER_DAY || world.getPlayers().isEmpty()
+                || HM.LuckyDemon.hmevent.EventManager.opensBeginning()) return;
         Bukkit.broadcast(MessageUtils.format("<yellow>The Beginning ha cerrado durante el Death Train."));
         for (Player p : world.getPlayers()) {
             p.teleport(overworld().getSpawnLocation());

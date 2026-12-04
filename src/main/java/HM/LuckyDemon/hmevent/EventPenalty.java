@@ -26,6 +26,10 @@ public final class EventPenalty {
 
     /** Quita hearts corazones maximos hasta until (ms reales). */
     static void add(Player p, int hearts, long until, String why) {
+        if (EventManager.diedDuringEvent(p.getUniqueId())) {
+            MessageUtils.send(p, "<gray>Moriste durante el evento: no pierdes corazones.");
+            return;
+        }
         long[] old = p.getPersistentDataContainer().getOrDefault(KEY, PersistentDataType.LONG_ARRAY, new long[0]);
         long[] more = Arrays.copyOf(old, old.length + 2);
         more[old.length] = until;
