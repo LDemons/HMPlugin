@@ -89,7 +89,7 @@ final class HardEvents {
         ThreadLocalRandom r = ThreadLocalRandom.current();
         boolean nether = w.getEnvironment() == World.Environment.NETHER;
         int x = 0, z = 0;
-        for (int i = 0; i < 12; i++) {
+        for (int i = 0; i < 24; i++) {
             double a = r.nextDouble(Math.PI * 2), d = r.nextDouble(min, max);
             x = (int) (Math.cos(a) * d);
             z = (int) (Math.sin(a) * d);
@@ -221,7 +221,7 @@ final class HardEvents {
                 inTransit.remove(p.getUniqueId());
                 if (!p.isOnline() || p.isDead()) return;
                 boolean end = to.getEnvironment() == World.Environment.THE_END;
-                p.teleport(end ? randomGround(to, 30, 90, Material.END_STONE) : randomGround(to, 100, 1000, null));
+                p.teleport(end ? randomGround(to, 1000, 2000, Material.END_STONE) : randomGround(to, 100, 1000, null));
                 p.playSound(p.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 1f, 0.5f);
                 p.sendActionBar(MessageUtils.format("<red>" + (end ? "Ahora salgan del End por su portal."
                         : "Ahora vuelvan al Overworld por un portal del Nether.")));

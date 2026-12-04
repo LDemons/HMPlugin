@@ -23,8 +23,9 @@ public class StormTask extends BukkitRunnable {
         if (world.hasStorm()) {
             int secondsLeft = world.getWeatherDuration() / 20;
 
-            // Si la tormenta está a punto de acabar, no mostramos nada
-            if (secondsLeft <= 0)
+            // Si la tormenta está a punto de acabar, no mostramos nada (ni en la lluvia acida, que no es Death Train)
+            if (secondsLeft <= 0 || HM.LuckyDemon.hmevent.EventManager.isActive("palgato")
+                    && !HMPlugin.getInstance().getBeginningManager().isDeathTrain())
                 return;
 
             // >>> CAMBIO: Obtenemos también el DÍA actual <<<

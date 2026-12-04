@@ -34,6 +34,9 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityRegainHealthEvent;
+import org.bukkit.event.entity.EntityPotionEffectEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerToggleSneakEvent;
@@ -72,7 +75,7 @@ final class MediumEvents {
     static List<HMEvent> all() {
         return List.of(new Vanish(), new Stalker(), new Target(), new Swap(), new Center(), new GiantWither(),
                 new Simon(), new ZeroGravity(), new HotPotato(), new FloorIsLava(), new Neighbors(), new Borrowed(),
-                new Meteors());
+                new Meteors(), new Inverted());
     }
 
     /** Un sitio libre a min-max bloques del jugador, a su altura; si no hay, el del jugador. */
@@ -879,6 +882,69 @@ final class MediumEvents {
         protected void end() {
             clock.clear();
             out.clear();
+        }
+    }
+
+    /**
+     * Sakasama no sekai: curarse hace dano (regeneracion, manzanas, pociones) y el dano cura (caidas, mobs...). La
+     * muerte instantanea (vacio, /kill, los 1.000.000 de otros eventos y el dia 80) no se invierte.
+     */
+    private static final class Inverted extends HMEvent implements Listener {
+        private boolean inverting; // el dano que pone onHeal no vuelve a curar
+
+        Inverted() {
+            super("sakasama", "Sakasama no sekai", "Durante 5 minutos curarte te hace daño y recibir daño te cura: "
+                    + "la regeneración, las manzanas doradas y las pociones te dañan; caerte o que te pegue un mob te "
+                    + "cura.", MEDIUM, 25, 49, 300);
+        }
+
+        private boolean applies(Entity e) {
+            return !inverting && EventManager.isActive(id) && e instanceof Player p && players().anyMatch(x -> x == p);
+        }
+
+        @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+        public void onHeal(EntityRegainHealthEvent e) {
+            if (!applies(e.getEntity())) return;
+            e.setCancelled(true);
+            inverting = true;
+            try {
+                hurt((Player) e.getEntity(), e.getAmount(), DamageType.MAGIC);
+            } finally {
+                inverting = false;
+            }
+        }
+
+        /**
+         * La Regeneracion solo cura si falta vida (con la vida llena una manzana dorada no hacia nada): se cambia por
+         * el dano que habria curado, de golpe (Regeneracion cura 1 cada 50 >> nivel ticks). La Absorcion no se da.
+         */
+        @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+        public void onEffect(EntityPotionEffectEvent e) {
+            PotionEffect eff = e.getNewEffect();
+            if (eff == null || eff.isInfinite() || !applies(e.getEntity())) return;
+            if (eff.getType().equals(PotionEffectType.ABSORPTION)) {
+                e.setCancelled(true);
+            } else if (eff.getType().equals(PotionEffectType.REGENERATION)) {
+                e.setCancelled(true);
+                double amount = Math.max(1, eff.getDuration() / Math.max(1, 50 >> eff.getAmplifier()));
+                inverting = true;
+                try {
+                    hurt((Player) e.getEntity(), amount, DamageType.MAGIC);
+                } finally {
+                    inverting = false;
+                }
+            }
+        }
+
+        @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+        public void onDamage(EntityDamageEvent e) {
+            if (!applies(e.getEntity()) || e.getDamage() >= 1000
+                    || e.getCause() == EntityDamageEvent.DamageCause.VOID
+                    || e.getCause() == EntityDamageEvent.DamageCause.KILL) return;
+            Player p = (Player) e.getEntity();
+            double heal = e.getFinalDamage();
+            e.setDamage(0); // sigue siendo un golpe (empujon y sonido), sin dano
+            p.setHealth(Math.min(p.getAttribute(Attribute.MAX_HEALTH).getValue(), p.getHealth() + heal));
         }
     }
 }

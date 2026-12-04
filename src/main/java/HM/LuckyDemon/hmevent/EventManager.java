@@ -110,6 +110,7 @@ public final class EventManager implements Listener {
         EasyEvents.all().forEach(e -> events.put(e.id, e));
         MediumEvents.all().forEach(e -> events.put(e.id, e));
         HardEvents.all().forEach(e -> events.put(e.id, e));
+        PlayerEvents.all().forEach(e -> events.put(e.id, e));
         // Los eventos con listeners propios (Ragdoll, Simon dice...) miran isActive en cada handler
         events.values().forEach(e -> {
             if (e instanceof Listener l) Bukkit.getPluginManager().registerEvents(l, plugin);
@@ -144,9 +145,9 @@ public final class EventManager implements Listener {
         return isActive("fastforward") ? 10 : 1;
     }
 
-    /** Dimensiones toxicas e in extrema res: The Beginning abierto aunque haya Death Train. */
+    /** Dimensiones toxicas, in extrema res y el de Pelaoordinario: The Beginning abierto aunque haya Death Train. */
     public static boolean opensBeginning() {
-        return isActive("toxico") || isActive("extrema");
+        return isActive("toxico") || isActive("extrema") || isActive("pelaoordinario");
     }
 
     // ---------------- Sorteo ----------------
@@ -224,7 +225,7 @@ public final class EventManager implements Listener {
     private void spinFrom(List<HMEvent> list, int i) {
         HMEvent ev = list.get(i);
         int id = launchId;
-        boolean ok = EventSlot.spin(null, ev.name, ev.description, () -> {
+        boolean ok = EventSlot.spin(ev.owner(), ev.name, ev.description, () -> {
             if (id != launchId) return; // parado con /hm evento parar mientras giraba
             start(ev, 0);
             if (i + 1 < list.size()) spinFrom(list, i + 1);
@@ -488,6 +489,8 @@ public final class EventManager implements Listener {
         Entity en = e.getEntity();
         Integer air = EasyEvents.gillAir.get(en.getUniqueId());
         if (air != null && isActive("branquias") && en instanceof Player p && !p.isUnderWater()) e.setAmount(air);
+        Integer asthma = PlayerEvents.asthmaAir.get(en.getUniqueId());
+        if (asthma != null && isActive("eledimins") && en instanceof Player p && !p.isUnderWater()) e.setAmount(asthma);
     }
 
     // ---------------- Guardado ----------------

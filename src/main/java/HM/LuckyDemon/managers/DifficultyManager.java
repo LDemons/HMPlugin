@@ -127,9 +127,8 @@ public class DifficultyManager {
                     // DÍA 40: ceguera 1 min bajo la lluvia. La tarea corre cada 2 s: 1/5000 = 1/10000 por segundo.
                     // DÍA 50: como el original, 300/10000 cada 1,5 s (su tarea corre cada 30 ticks) = 400/10000 cada
                     // 2 s. Antes había 30/5000, 7 veces menos de lo que decía este comentario
-                    if (currentDay >= 40 && player.getWorld().hasStorm()
-                            && player.getLocation().getBlockY() >= player.getWorld()
-                                    .getHighestBlockYAt(player.getLocation())
+                    // isInRain: hasStorm tambien da true en The Beginning y el End, donde no llueve (cegaba ahi)
+                    if (currentDay >= 40 && player.isInRain()
                             && random.nextInt(10000) < (currentDay >= 50 ? 400 : 2)) {
                         // DÍA 70: la lluvia ya no ciega, da Bad Omen V (10 min, como el de los raiders desde el 40)
                         player.addPotionEffect(currentDay >= 70

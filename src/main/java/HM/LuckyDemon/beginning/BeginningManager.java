@@ -456,8 +456,10 @@ public class BeginningManager implements Listener {
                 if (netherite != null) inv.setItem(i, it.withType(netherite));
             }
         }
-        // DÍA 60: ya no hay loot
-        if (HM.LuckyDemon.managers.GameManager.getInstance().getDay() < 60) rollLoot(inv, LOOT, random);
+        // DÍA 60: ya no hay loot, salvo en el evento de Pelaoordinario, que lo da x3
+        if (HM.LuckyDemon.hmevent.EventManager.isActive("pelaoordinario")) rollLoot(inv, LOOT.stream()
+                .map(l -> new Loot(l.item(), l.chance(), l.min() * 3, l.max() * 3)).toList(), random);
+        else if (HM.LuckyDemon.managers.GameManager.getInstance().getDay() < 60) rollLoot(inv, LOOT, random);
         chest.getPersistentDataContainer().set(lootedKey, PersistentDataType.BYTE, (byte) 1);
         chest.update();
     }

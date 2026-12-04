@@ -31,6 +31,11 @@ public abstract class HMEvent {
         return true;
     }
 
+    /** Jugador del evento (su cabeza en la tragamonedas); null = "?". */
+    protected String owner() {
+        return null;
+    }
+
     /** Cada tick. */
     protected void tick() {
     }
