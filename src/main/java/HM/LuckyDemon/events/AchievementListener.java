@@ -59,6 +59,7 @@ public class AchievementListener implements Listener {
     }
 
     private static void registerAdvancements() {
+        registeredDay = GameManager.getInstance().getDay();
         Map<String, String> defs = new LinkedHashMap<>();
         defs.put("root", """
                 {"criteria":{"tick":{"trigger":"minecraft:tick"}},
@@ -68,21 +69,21 @@ public class AchievementListener implements Listener {
                    "background":"minecraft:gui/advancements/backgrounds/nether",
                    "show_toast":false,"announce_to_chat":false}}""");
         defs.put("quien_necesita_ver", child("minecraft:ender_eye", "Pa los highlights",
-                "Mata a un mob hostil mientras estás ciego por un murciélago", "task"));
+                "Mata a un mob hostil mientras estás ciego por un murciélago", "task", before(20)));
         defs.put("ahorro_de_espacio", child("minecraft:barrier", "Ahorro de Espacio",
-                "Sobrevive 2 días seguidos desde el día 40 sin la Reliquia del Fin ni la del Comienzo", "challenge"));
+                "Sobrevive 2 días seguidos desde el día 40 sin la Reliquia del Fin ni la del Comienzo", "challenge", before(40)));
         defs.put("no_es_mi_dia", child("minecraft:rotten_flesh", "Oe paren la wea",
                 "Ten Hambre, Debilidad y Ceguera a la vez", "task"));
         defs.put("duro_como_la_piedra", child("minecraft:tnt", "Duro como la piedra",
                 "Sobrevive a 3 explosiones en menos de 1 minuto", "goal"));
         defs.put("yokoso", child("minecraft:purpur_block", "Yokoso Watashi no Soul Society",
                 "Sé el primero en entrar a The Beginning", "challenge", true));
-        defs.put("nau", child("minecraft:string", "Ñau", "Mata un Gato Supernova antes de que explote", "goal"));
-        defs.put("oso", child("minecraft:cod", "Aaah Oso de mierda", "Sobrevive a la explosión de un oso polar", "task"));
+        defs.put("nau", child("minecraft:string", "Ñau", "Mata un Gato Supernova antes de que explote", "goal", before(40)));
+        defs.put("oso", child("minecraft:cod", "Aaah Oso de mierda", "Sobrevive a la explosión de un oso polar", "task", before(50)));
         defs.put("ruleta_rusa", child("minecraft:totem_of_undying", "Ruleta rusa",
-                "Usa 10 tótems seguidos sin que falle ninguno", "challenge"));
+                "Usa 10 tótems seguidos sin que falle ninguno", "challenge", before(30)));
         defs.put("plot_armor", child("minecraft:dragon_head", "Plot Armor",
-                "Termina la pelea contra el Permadeath Demon sin perder la vida celestial", "challenge"));
+                "Termina la pelea contra el Permadeath Demon sin perder la vida celestial", "challenge", before(30)));
         defs.put("tu_jueguito", child("minecraft:clock", "Tu jueguito me la pelo",
                 "Sobrevive 10 eventos seguidos sin morir", "challenge"));
         // Secretos (Nacho): no salen en el menu L hasta conseguirlos
@@ -105,6 +106,28 @@ public class AchievementListener implements Listener {
         });
         // false = no guardarlos en el datapack del mundo, se cargan de nuevo en cada arranque
         Bukkit.getUnsafe().loadAdvancements(toLoad, false);
+    }
+
+    // Los que spoilean una mecanica quedan ocultos hasta su dia (se mira al arrancar: el cambio de dia a las 00:00
+    // se ve al reiniciar, porque un logro cargado no se puede quitar de memoria)
+    private static final int[] REVEAL_DAYS = {20, 30, 40, 50};
+    private static int registeredDay;
+
+    private static boolean before(int day) {
+        return registeredDay < day;
+    }
+
+    /** Desde GameManager.setDay: avisa a los OP si los logros ocultos ya no corresponden al dia (hay que reiniciar). */
+    public static void checkReveal(int day) {
+        for (int d : REVEAL_DAYS) {
+            if ((registeredDay < d) != (day < d)) {
+                String msg = "<gold>[HM] Los logros ocultos por dia cambian el dia " + d + ": reinicia el server para que se vean bien.";
+                Bukkit.getConsoleSender().sendMessage(HM.LuckyDemon.utils.MessageUtils.format(msg));
+                Bukkit.getOnlinePlayers().stream().filter(Player::isOp)
+                        .forEach(p -> p.sendMessage(HM.LuckyDemon.utils.MessageUtils.format(msg)));
+                return;
+            }
+        }
     }
 
     private static String child(String icon, String title, String desc, String frame) {

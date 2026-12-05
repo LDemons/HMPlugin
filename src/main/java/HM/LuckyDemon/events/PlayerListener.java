@@ -235,11 +235,35 @@ public class PlayerListener implements Listener {
             e.setCancelled(true);
             MessageUtils.send(e.getPlayer(),
                     "<red>⚠ Se requieren al menos <bold>" + minPlayers
-                            + " jugadores</bold> en línea para pasar la noche.");
+                            + " jugadores</bold> durmiendo para pasar la noche.");
             MessageUtils.send(e.getPlayer(),
                     "<gray>Actualmente hay <yellow>" + onlinePlayers + "<gray> jugador(es) conectado(s).");
             e.getPlayer().playSound(e.getPlayer().getLocation(), Sound.ENTITY_VILLAGER_NO, 1.0f, 1.0f);
+            return;
         }
+
+        // La noche se pasa con minPlayers durmiendo (1 hasta el dia 9, 4 del 10 al 19), no con todos como en vanilla.
+        // 101% = el juego nunca la pasa solo; la pasa sleepCheck
+        World world = e.getPlayer().getWorld();
+        world.setGameRule(org.bukkit.GameRule.PLAYERS_SLEEPING_PERCENTAGE, 101);
+        if (minPlayers > 1) {
+            Bukkit.broadcast(MessageUtils.format("<gray>" + e.getPlayer().getName() + " se fue a dormir <yellow>("
+                    + (sleeping(world) + 1) + "/" + minPlayers + ")"));
+        }
+        // 101 ticks: los que se acaban de acostar ya estan en sueno profundo (100 ticks)
+        Bukkit.getScheduler().runTaskLater(HMPlugin.getInstance(), () -> sleepCheck(world, minPlayers), 101L);
+    }
+
+    private static long sleeping(World world) {
+        return world.getPlayers().stream().filter(Player::isSleeping).count();
+    }
+
+    private static void sleepCheck(World world, int minPlayers) {
+        // Con tormenta (Death Train) no se duerme: si empezo mientras dormian, no se pasa la noche ni se toca
+        if (world.isDayTime() || world.hasStorm()) return;
+        if (world.getPlayers().stream().filter(Player::isDeeplySleeping).count() < minPlayers) return;
+        // Al amanecer el juego despierta a los que siguen en la cama
+        world.setFullTime((world.getFullTime() / 24000 + 1) * 24000);
     }
 
     @EventHandler

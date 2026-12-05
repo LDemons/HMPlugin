@@ -133,6 +133,7 @@ public class GameManager {
         // Un solo aviso por dia real; el chequeo periodico solo llama a setDay cuando el dia cambia
         if (day != previousDay) {
             WebhookUtils.sendDayChange(day, HMPlugin.getInstance().getDifficultyManager().getDifficultyLevel());
+            HM.LuckyDemon.events.AchievementListener.checkReveal(day);
         }
 
         // Solo anunciar si es cambio manual

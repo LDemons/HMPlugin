@@ -21,11 +21,12 @@ Plugin de Paper (26.3, Java 25) inspirado en Permadeath, a estilo propio. Cada d
 
 - Netherite baneada; los bastiones no dan nada de netherite (ni chatarra, ni equipo, ni ancient debris).
 - Picar ancient debris crea una TNT que explota a los 2 s.
+- Para pasar la noche basta con 1 jugador durmiendo.
 
 ## Dia 10
 
 - Mas mobs hostiles en el Overworld y el End: el tope pasa de 70 a 120 (el Nether queda en 70). En el Overworld y el Nether los mobs aparecen mas despacio (no reaparecen al instante al matarlos). Nunca mas de 8 magma cubes ni 12 Sulfur Cubes naturales alrededor de cada jugador.
-- Para pasar la noche hay que ser al menos 4 jugadores conectados.
+- Para pasar la noche tienen que dormir al menos 4 jugadores.
 - Aranas con 1 a 3 efectos aleatorios (Speed III, Fuerza IV, Salto V, Regeneracion IV, Resistencia III, Invisibilidad, Glowing o Caida Lenta).
 - Creaking con Fuerza I y Speed I.
 - 3% de que salga una arana de cueva al romper una vasija.
@@ -293,16 +294,14 @@ Desde aqui los mobs especiales llevan nombre propio (sale en las muertes).
 
 ## Logros
 
-Salen en el menu de logros (tecla L), pestana **HM**.
-- **Pa los highlights**: mata a un mob hostil mientras estas ciego por un murcielago (dia 20+).
-- **Ahorro de Espacio**: sobrevive 2 dias seguidos desde el dia 40 sin tener la Reliquia del Fin ni la del Comienzo.
+Salen en el menu de logros (tecla L), pestana **HM**. Los que adelantan una mecanica estan ocultos hasta el dia en que aparece (se destapan al reiniciar el server ese dia).
 - **Oe paren la wea**: ten Hambre, Debilidad y Ceguera a la vez.
 - **Duro como la piedra**: sobrevive a 3 explosiones en menos de 1 minuto.
-- **Ñau**: mata un Gato Supernova antes de que explote.
-- **Aaah Oso de mierda**: sobrevive a la explosion de un oso polar.
-- **Ruleta rusa**: usa 10 totems seguidos sin que falle ninguno.
-- **Plot Armor**: termina la pelea contra el Permadeath Demon sin perder la vida celestial.
 - **Tu jueguito me la pelo**: sobrevive 10 eventos seguidos sin morir.
+- Desde el dia 20: **Pa los highlights**: mata a un mob hostil mientras estas ciego por un murcielago.
+- Desde el dia 30: **Ruleta rusa**: usa 10 totems seguidos sin que falle ninguno. **Plot Armor**: termina la pelea contra el Permadeath Demon sin perder la vida celestial.
+- Desde el dia 40: **Ahorro de Espacio**: sobrevive 2 dias seguidos sin tener la Reliquia del Fin ni la del Comienzo. **Ñau**: mata un Gato Supernova antes de que explote.
+- Desde el dia 50: **Aaah Oso de mierda**: sobrevive a la explosion de un oso polar.
 - Y algunos logros secretos que no salen en el menu hasta conseguirlos.
 
 ## Stats
