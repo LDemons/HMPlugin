@@ -62,6 +62,7 @@ public final class EventManager implements Listener {
 
     private static final int REPEAT_DAY = 75;
     private static final int TANDAS_75 = 2;
+    private static final int MIN_PLAYERS = 5;               // conectados con vidas, a cualquier hora (Nacho)
     private static final long TANDA_GAP_MS = 2 * 3600_000L; // desde el 75, entre una tanda y otra
     private static final long LEAVE_MS = 120_000;           // desconectado durante un evento: pierde una vida
     private static final int HARD_EVERY = 10;               // desde el 75, 1 de cada 10 tandas lleva un dificil
@@ -165,12 +166,12 @@ public final class EventManager implements Listener {
         // Antes del 75 no se juntan: espera a que acabe el que dura (la Luna asesina no cuenta, puede durar dias)
         if (day < REPEAT_DAY && timedActive()) return;
 
-        // La mayor cantidad de jugadores: todos los que tienen vidas; desde las 20:00 basta la mitad y desde las 23:00 uno
+        // La mayor cantidad de jugadores: todos los que tienen vidas; desde las 20:00 basta la mitad y desde las 23:00 el minimo
         List<OfflinePlayer> aliveList = Participants.alive();
         long online = aliveList.stream().filter(OfflinePlayer::isOnline).count();
         long alive = aliveList.size();
         int hour = LocalTime.now().getHour();
-        long needed = Math.max(1, hour < 20 ? alive : hour < 23 ? (alive + 1) / 2 : 1);
+        long needed = Math.max(MIN_PLAYERS, hour < 20 ? alive : hour < 23 ? (alive + 1) / 2 : 0);
         if (online < needed || ThreadLocalRandom.current().nextInt(10) != 0) return;
 
         List<HMEvent> list = day >= REPEAT_DAY ? combo() : pickWeighted(day).map(List::of).orElse(List.of());
