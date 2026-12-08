@@ -37,6 +37,8 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                     "<yellow>/hm infernal <white>- Herramientas de netherite y armadura de Netherite Infernal <gray>(Solo OP)");
             MessageUtils.send(player,
                     "<yellow>/hm manzanas <white>- Super y Hyper Golden Apple + <gray>(Solo OP)");
+            MessageUtils.send(player,
+                    "<yellow>/hm recompensa <white>- 10 manzanas doradas a todos los conectados por haber ayudado <gray>(Solo OP)");
             MessageUtils.send(player, "<yellow>/hm awake <white>- Muestra tiempo sin dormir y riesgo de Phantoms");
             MessageUtils.send(player,
                     "<yellow>/hm netheriteArmor <white>- Obtener armadura completa de Netherite <gray>(Día 25-29, Solo OP)");
@@ -222,6 +224,20 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             }
             player.getInventory().addItem(HMItems.createSuperGoldenApple(), HMItems.createHyperGoldenApple());
             MessageUtils.send(player, "<green>Super y Hyper Golden Apple + entregadas.");
+            return true;
+        }
+
+        // Recompensa por ayudar: 10 manzanas doradas normales a cada conectado; lo que no cabe cae a sus pies
+        if (args[0].equalsIgnoreCase("recompensa")) {
+            if (!player.isOp()) {
+                MessageUtils.send(player, "<red>No tienes permisos.");
+                return true;
+            }
+            for (Player p : org.bukkit.Bukkit.getOnlinePlayers())
+                p.getInventory().addItem(new org.bukkit.inventory.ItemStack(org.bukkit.Material.GOLDEN_APPLE, 10))
+                        .values().forEach(rest -> p.getWorld().dropItemNaturally(p.getLocation(), rest));
+            org.bukkit.Bukkit.broadcast(MessageUtils.format(
+                    "<gold><bold>Recompensa:</bold> 10 manzanas doradas para todos los conectados por haber ayudado."));
             return true;
         }
 
@@ -809,7 +825,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             // Sugerir subcomandos principales
             List<String> subcommands = Arrays.asList("day", "items", "awake", "mensaje", "lives", "resetlives",
                     "addlife", "reducestorm", "resetdifficulty", "resethealth", "netheriteArmor", "finalmsg",
-                    "beginning", "labyrinth", "evento", "infernal", "manzanas", "medallas", "corazones", "celestial", "timers", "slimes", "arena", "modulo", "stats", "participantes", "rango", "creditos");
+                    "beginning", "labyrinth", "evento", "infernal", "manzanas", "recompensa", "medallas", "corazones", "celestial", "timers", "slimes", "arena", "modulo", "stats", "participantes", "rango", "creditos");
             return subcommands.stream()
                     .filter(sub -> sub.toLowerCase().startsWith(args[0].toLowerCase()))
                     .collect(Collectors.toList());
