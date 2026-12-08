@@ -183,12 +183,29 @@ public final class EventManager implements Listener {
         long needed = Math.max(min, hour < 12 ? alive : hour < 20 ? afternoon : hour < 23 ? half : 0);
         if (online < needed || ThreadLocalRandom.current().nextInt(10) != 0) return;
 
-        List<HMEvent> list = day >= REPEAT_DAY ? combo() : pickWeighted(day).map(List::of).orElse(List.of());
         tandas--;
-        if (list.isEmpty()) return;
+        fireNatural(day);
+    }
+
+    /** Sortea y lanza como el sorteo natural: segun el dia, marcado como salido. Devuelve false si no habia ninguno. */
+    private boolean fireNatural(int day) {
+        List<HMEvent> list = day >= REPEAT_DAY ? combo() : pickWeighted(day).map(List::of).orElse(List.of());
+        if (list.isEmpty()) return false;
         lastFire = System.currentTimeMillis();
         if (day < REPEAT_DAY) list.forEach(e -> used.add(e.id));
+        save();
         launch(list);
+        return true;
+    }
+
+    /** /hm evento forzar: como uno natural (al azar segun el dia, sale de la lista) y gasta la tanda del dia si quedaba. */
+    public String launchForced() {
+        if (launching || EventSlot.isSpinning()) return "Ya hay un evento de dificultad girando.";
+        int day = GameManager.getInstance().getDay();
+        if (!fireNatural(day)) return "No queda ningún evento para el día " + day + ".";
+        tandas = Math.max(0, tandas - 1);
+        save();
+        return null;
     }
 
     private List<HMEvent> eligible(int day) {
