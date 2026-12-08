@@ -226,7 +226,7 @@ def celestial(img):
 # Tragamonedas de eventos (EventSlot): se dibuja en el texto de una barra de jefe blanca (arriba, donde va el tab)
 # 1 pixel = 1 unidad de la GUI. Caracteres: E100-E102 marco (luces A, luces B, todo encendido), E103 "?",
 # E104... cabezas en el orden de SLOT_HEADS (debe coincidir con EventSlot.PLAYER_EVENTS)
-SLOT_HEADS = ["Palgato", "Pelaoordinario", "Eledimins", "Rar_in_black", "Misters111"]
+SLOT_HEADS = ["Palgato", "Pelaoordinario", "Eledimins", "Rar_in_black", "Misters111", "EuCaos"]
 SLOT_FIRST = 0xE100
 SLOT_W, SLOT_H, SLOT_SYM = 100, 36, 24
 SLOT_SCALE = 4 / 3  # tamano en pantalla (Nacho la pidio un poco mas grande; antes 1)

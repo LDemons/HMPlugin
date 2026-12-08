@@ -777,7 +777,7 @@ final class PlayerEvents {
 
     /**
      * Tuskaxetes12 (Bruno): 10 min en que caminar hace dano; agachado no. Medio corazon por cada segundo caminado.
-     * Sin cabeza en la tragamonedas hasta tener su skin (no hay cuenta de Mojang con ese nombre).
+     * Cabeza: skin de EuCaos (no hay cuenta de Mojang con ese nombre; Nacho).
      */
     private static final class Footsteps extends HMEvent {
         private final Map<UUID, Location> last = new HashMap<>();
@@ -786,6 +786,11 @@ final class PlayerEvents {
         Footsteps() {
             super("tuskaxetes12", "Pasos de plomo", "Durante 10 minutos caminar hace daño. Si caminas agachado no te "
                     + "pasa nada.", MEDIUM, 25, 49, 600);
+        }
+
+        @Override
+        protected String owner() {
+            return "EuCaos";
         }
 
         @Override
