@@ -66,7 +66,9 @@ public final class EventManager implements Listener {
     // Con menos de 10 vivos el minimo baja (indice = vivos): 9 -> 4, 5 -> 3 (Nacho); nunca 1 si quedan 2 o mas
     private static final int[] MIN_BY_ALIVE = {1, 1, 2, 2, 2, 3, 3, 3, 4, 4};
     private static final long TANDA_GAP_MS = 2 * 3600_000L; // desde el 75, entre una tanda y otra
-    private static final long LEAVE_MS = 120_000;           // desconectado durante un evento: pierde una vida
+    private static final long LEAVE_MS = 120_000;           // desconectado durante un evento: castigo de corazones
+    private static final int LEAVE_HEARTS = 4;              // corazones perdidos por abandonar (Nacho; antes una vida)
+    private static final long LEAVE_PENALTY_MS = 2 * EventPenalty.HOUR; // contados desde que vuelve a entrar
     private static final int HARD_EVERY = 10;               // desde el 75, 1 de cada 10 tandas lleva un dificil
     private static final int REMINDER_AFTER = 10;           // s: desde ahi sale arriba a la izquierda que hace el evento
     private static final int REMINDER_MIN = 60;             // solo en los eventos que duran mas que esto (o sin fin)
@@ -84,6 +86,7 @@ public final class EventManager implements Listener {
     private final List<String> used = new ArrayList<>();
     private final Set<UUID> participants = new HashSet<>();
     private final Map<UUID, Long> left = new HashMap<>();
+    private final Set<UUID> abandoned = new HashSet<>(); // castigo pendiente hasta que vuelvan a entrar (events.yml)
     private int planDay, tandas;
     private long lastFire;
     private boolean launching;
@@ -288,11 +291,11 @@ public final class EventManager implements Listener {
         left.entrySet().removeIf(entry -> {
             if (now - entry.getValue() < LEAVE_MS) return false;
             OfflinePlayer p = Bukkit.getOfflinePlayer(entry.getKey());
-            int lives = LivesManager.getInstance().getLives(p);
-            if (lives > 0) {
-                LivesManager.getInstance().setLives(p, lives - 1);
+            if (LivesManager.getInstance().getLives(p) > 0) {
+                abandoned.add(entry.getKey());
+                save();
                 Bukkit.broadcast(MessageUtils.format("<dark_red>" + p.getName()
-                        + " <red>abandonó un evento de dificultad y perdió una vida."));
+                        + " <red>abandonó un evento de dificultad: perderá " + LEAVE_HEARTS + " corazones por 2 horas al volver."));
             }
             participants.remove(entry.getKey());
             return true;
@@ -471,6 +474,11 @@ public final class EventManager implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         left.remove(e.getPlayer().getUniqueId());
+        if (abandoned.remove(e.getPlayer().getUniqueId())) {
+            save();
+            EventPenalty.add(e.getPlayer(), LEAVE_HEARTS, System.currentTimeMillis() + LEAVE_PENALTY_MS,
+                    "Abandonaste un evento de dificultad: pierdes " + LEAVE_HEARTS + " corazones por 2 horas.");
+        }
         active.values().stream().filter(a -> a.ev.bar()).forEach(a -> e.getPlayer().showBossBar(a.bar));
         if (reminderShown) e.getPlayer().showBossBar(reminder);
     }
@@ -525,6 +533,7 @@ public final class EventManager implements Listener {
         planDay = y.getInt("plan_day");
         tandas = y.getInt("tandas");
         lastFire = y.getLong("last_fire");
+        y.getStringList("abandoned").forEach(id -> abandoned.add(UUID.fromString(id)));
         ConfigurationSection sec = y.getConfigurationSection("active");
         if (sec != null) for (String id : sec.getKeys(false)) {
             HMEvent ev = events.get(id);
@@ -538,6 +547,7 @@ public final class EventManager implements Listener {
         y.set("plan_day", planDay);
         y.set("tandas", tandas);
         y.set("last_fire", lastFire);
+        y.set("abandoned", abandoned.stream().map(UUID::toString).toList());
         active.values().forEach(a -> y.set("active." + a.ev.id, a.elapsed));
         try {
             y.save(file);
