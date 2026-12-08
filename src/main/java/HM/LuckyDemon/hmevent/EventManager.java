@@ -62,7 +62,9 @@ public final class EventManager implements Listener {
 
     private static final int REPEAT_DAY = 75;
     private static final int TANDAS_75 = 2;
-    private static final int MIN_PLAYERS = 5;               // conectados con vidas, a cualquier hora (Nacho)
+    private static final int MIN_PLAYERS = 5;               // conectados con vidas, a cualquier hora, con 10 o mas vivos (Nacho)
+    // Con menos de 10 vivos el minimo baja (indice = vivos): 9 -> 4, 5 -> 3 (Nacho); nunca 1 si quedan 2 o mas
+    private static final int[] MIN_BY_ALIVE = {1, 1, 2, 2, 2, 3, 3, 3, 4, 4};
     private static final long TANDA_GAP_MS = 2 * 3600_000L; // desde el 75, entre una tanda y otra
     private static final long LEAVE_MS = 120_000;           // desconectado durante un evento: pierde una vida
     private static final int HARD_EVERY = 10;               // desde el 75, 1 de cada 10 tandas lleva un dificil
@@ -171,7 +173,8 @@ public final class EventManager implements Listener {
         long online = aliveList.stream().filter(OfflinePlayer::isOnline).count();
         long alive = aliveList.size();
         int hour = LocalTime.now().getHour();
-        long needed = Math.max(MIN_PLAYERS, hour < 20 ? alive : hour < 23 ? (alive + 1) / 2 : 0);
+        int min = alive < MIN_BY_ALIVE.length ? MIN_BY_ALIVE[(int) alive] : MIN_PLAYERS;
+        long needed = Math.max(min, hour < 20 ? alive : hour < 23 ? (alive + 1) / 2 : 0);
         if (online < needed || ThreadLocalRandom.current().nextInt(10) != 0) return;
 
         List<HMEvent> list = day >= REPEAT_DAY ? combo() : pickWeighted(day).map(List::of).orElse(List.of());
