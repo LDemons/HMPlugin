@@ -168,13 +168,16 @@ public final class EventManager implements Listener {
         // Antes del 75 no se juntan: espera a que acabe el que dura (la Luna asesina no cuenta, puede durar dias)
         if (day < REPEAT_DAY && timedActive()) return;
 
-        // La mayor cantidad de jugadores: todos los que tienen vidas; desde las 20:00 basta la mitad y desde las 23:00 el minimo
+        // La mayor cantidad de jugadores: antes de las 12:00 todos los que tienen vidas; de 12:00 a 20:00 un numero
+        // al azar (fijo en el dia) entre mas de la mitad y todos (Nacho); desde las 20:00 la mitad y desde las 23:00 el minimo
         List<OfflinePlayer> aliveList = Participants.alive();
         long online = aliveList.stream().filter(OfflinePlayer::isOnline).count();
         long alive = aliveList.size();
         int hour = LocalTime.now().getHour();
         int min = alive < MIN_BY_ALIVE.length ? MIN_BY_ALIVE[(int) alive] : MIN_PLAYERS;
-        long needed = Math.max(min, hour < 20 ? alive : hour < 23 ? (alive + 1) / 2 : 0);
+        long half = (alive + 1) / 2;
+        long afternoon = Math.min(alive, half + 1 + (long) (new java.util.Random(day).nextDouble() * (alive - half)));
+        long needed = Math.max(min, hour < 12 ? alive : hour < 20 ? afternoon : hour < 23 ? half : 0);
         if (online < needed || ThreadLocalRandom.current().nextInt(10) != 0) return;
 
         List<HMEvent> list = day >= REPEAT_DAY ? combo() : pickWeighted(day).map(List::of).orElse(List.of());
