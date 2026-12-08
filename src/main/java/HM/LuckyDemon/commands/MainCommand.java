@@ -65,6 +65,8 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             MessageUtils.send(player,
                     "<yellow>/hm participantes [add|quitar <jugador>] <white>- Jugadores que cuentan para el final <gray>(Solo OP)");
             MessageUtils.send(player,
+                    "<yellow>/hm rango <pipol|mod|admin|quitar> <jugador> <white>- Prefijo en el tab y el chat <gray>(Solo OP)");
+            MessageUtils.send(player,
                     "<yellow>/hm creditos [prueba] [cancion] | parar <white>- Lanza los créditos finales; prueba = con 10 jugadores inventados <gray>(Solo OP)");
             MessageUtils.send(player,
                     "<yellow>/hm evento [id|parar] <white>- Lanza un evento de dificultad (al azar o ese) o acaba los activos <gray>(Solo OP)");
@@ -246,6 +248,28 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                 MessageUtils.send(player, "<red>No hay canción \"" + song + "\". Disponibles: "
                         + HM.LuckyDemon.utils.Credits.songs() + " <gray>(.ogg en plugins/HMPlugin/creditos, reiniciar al cambiarlos)");
             }
+            return true;
+        }
+
+        if (args[0].equalsIgnoreCase("rango")) {
+            if (!player.isOp()) {
+                MessageUtils.send(player, "<red>No tienes permisos.");
+                return true;
+            }
+            String rank = args.length >= 3 ? args[1].toLowerCase() : "";
+            if (!rank.equals("quitar") && !HM.LuckyDemon.managers.ScoreboardManager.RANKS.contains(rank)) {
+                MessageUtils.send(player, "<yellow>Uso: /hm rango <pipol|mod|admin|quitar> <jugador>");
+                return true;
+            }
+            org.bukkit.OfflinePlayer target = Bukkit.getOfflinePlayerIfCached(args[2]);
+            if (target == null) {
+                MessageUtils.send(player, "<red>Ese jugador tiene que haber entrado al server al menos una vez.");
+                return true;
+            }
+            boolean remove = rank.equals("quitar");
+            HM.LuckyDemon.managers.ScoreboardManager.setRank(target, remove ? null : rank);
+            MessageUtils.send(player, "<green>" + target.getName()
+                    + (remove ? " ya no tiene rango." : " ahora tiene el rango " + rank.toUpperCase() + "."));
             return true;
         }
 
@@ -780,7 +804,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             // Sugerir subcomandos principales
             List<String> subcommands = Arrays.asList("day", "items", "awake", "mensaje", "lives", "resetlives",
                     "addlife", "reducestorm", "resetdifficulty", "resethealth", "netheriteArmor", "finalmsg",
-                    "beginning", "labyrinth", "evento", "infernal", "manzanas", "medallas", "corazones", "celestial", "timers", "slimes", "arena", "modulo", "stats", "participantes", "creditos");
+                    "beginning", "labyrinth", "evento", "infernal", "manzanas", "medallas", "corazones", "celestial", "timers", "slimes", "arena", "modulo", "stats", "participantes", "rango", "creditos");
             return subcommands.stream()
                     .filter(sub -> sub.toLowerCase().startsWith(args[0].toLowerCase()))
                     .collect(Collectors.toList());
@@ -797,6 +821,11 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                 List<String> opts = new ArrayList<>(HM.LuckyDemon.utils.Credits.songs());
                 opts.add("parar");
                 opts.add("prueba");
+                return opts.stream().filter(s -> s.startsWith(args[1].toLowerCase())).collect(Collectors.toList());
+            }
+            if (subcommand.equals("rango") && sender.isOp()) {
+                List<String> opts = new ArrayList<>(HM.LuckyDemon.managers.ScoreboardManager.RANKS);
+                opts.add("quitar");
                 return opts.stream().filter(s -> s.startsWith(args[1].toLowerCase())).collect(Collectors.toList());
             }
             if (subcommand.equals("participantes") && sender.isOp()) {
@@ -865,7 +894,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                 return Bukkit.getOnlinePlayers().stream().map(Player::getName)
                         .filter(n -> n.toLowerCase().startsWith(args[2].toLowerCase())).collect(Collectors.toList());
             }
-            if (subcommand.equals("participantes") && sender.isOp()) {
+            if ((subcommand.equals("participantes") || subcommand.equals("rango")) && sender.isOp()) {
                 return Arrays.stream(Bukkit.getOfflinePlayers()).map(org.bukkit.OfflinePlayer::getName)
                         .filter(n -> n != null && n.toLowerCase().startsWith(args[2].toLowerCase()))
                         .collect(Collectors.toList());

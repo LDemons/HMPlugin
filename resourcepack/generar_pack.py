@@ -427,6 +427,13 @@ def build_pack(frames, out_zip):
 
     add_slot(files, tex)
     add_timers(files)
+    # Rangos del tab y el chat (fuente hmplugin:ranks, ScoreboardManager.RANKS): imagenes de 8 de alto de Nacho
+    ranks = ["pipol", "mod", "admin"]
+    for name in ranks:
+        put(f"assets/{NAMESPACE}/textures/font/rank_{name}.png", (tex / "rangos" / f"{name}.png").read_bytes())
+    put(f"assets/{NAMESPACE}/font/ranks.json", {"providers": [
+        {"type": "bitmap", "file": f"{NAMESPACE}:font/rank_{name}.png", "ascent": 7, "height": 8,
+         "chars": [chr(0xE700 + i)]} for i, name in enumerate(ranks)]})
     # Espacios de 1 a 4 unidades: mueven la cabeza del titulo de muerte cuando recibe el golpe (DeathTitle.java)
     put(f"assets/{NAMESPACE}/font/shift.json",
         {"providers": [{"type": "space", "advances": {chr(0xE200 + i): i + 1 for i in range(4)}}]})

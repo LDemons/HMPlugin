@@ -85,6 +85,21 @@ public class ScoreboardManager {
         player.playerListName(prefix(player).append(Component.text(player.getName())));
     }
 
+    /** Rangos con imagen en el pack (fuente hmplugin:ranks, U+E700 + indice). Guardados en config.yml, ranks.<uuid>. */
+    public static final java.util.List<String> RANKS = java.util.List.of("pipol", "mod", "admin");
+
+    public static String getRank(org.bukkit.OfflinePlayer p) {
+        String r = HMPlugin.getInstance().getConfig().getString("ranks." + p.getUniqueId());
+        return r != null && RANKS.contains(r) ? r : null; // List.of no acepta contains(null)
+    }
+
+    /** rank null lo quita. */
+    public static void setRank(org.bukkit.OfflinePlayer p, String rank) {
+        HMPlugin.getInstance().getConfig().set("ranks." + p.getUniqueId(), rank);
+        HMPlugin.getInstance().saveConfig();
+        if (p.getPlayer() != null) getInstance().updateTabName(p.getPlayer());
+    }
+
     /**
      * Cabeza con la skin y corazon del color de las vidas (verde 3, amarillo 2, rojo 1, gris 0).
      * El server es offline-mode: el tab no dibuja cabezas solo, por eso va como objeto de texto.
@@ -99,7 +114,13 @@ public class ScoreboardManager {
         ObjectContents head = player.getPlayerProfile().hasTextures()
                 ? ObjectContents.playerHead(player)
                 : ObjectContents.playerHead(player.getName());
-        return Component.object(head)
+        String rank = getRank(player);
+        // Hermanos y no hijos: lo que cuelga del rango heredaria su fuente y saldria en cuadrados
+        Component start = rank == null ? Component.empty()
+                : Component.text(String.valueOf((char) (0xE700 + RANKS.indexOf(rank))))
+                        .font(net.kyori.adventure.key.Key.key("hmplugin", "ranks")).color(NamedTextColor.WHITE);
+        return Component.textOfChildren(start, rank == null ? Component.empty() : Component.text(" "),
+                Component.object(head))
                 .append(Component.text(" ❤ ", color))
                 .append(HM.LuckyDemon.events.CelestialLifeListener.hasLife(player)
                         ? Component.text("❤ ", NamedTextColor.AQUA) : Component.empty())
