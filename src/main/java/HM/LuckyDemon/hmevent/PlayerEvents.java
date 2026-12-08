@@ -95,7 +95,7 @@ final class PlayerEvents {
     private static final class AcidRain extends HMEvent {
         AcidRain() {
             super("palgato", "Lluvia ácida", "Durante 10 minutos llueve ácido en el Overworld: la lluvia quita medio "
-                    + "corazón por segundo. Busquen refugio.", EASY, 6, 24, 600);
+                    + "corazón por segundo. Busquen refugio.", EASY, 5, 24, 600);
         }
 
         @Override
@@ -727,7 +727,7 @@ final class PlayerEvents {
 
         PufferRain() {
             super("rar_in_black", "Lluvia de peces globo", "Durante 3 minutos caen peces globo inflados del cielo. Si te tocan, "
-                    + "te envenenan.", EASY, 6, 24, 180);
+                    + "te envenenan.", EASY, 5, 24, 180);
         }
 
         @Override

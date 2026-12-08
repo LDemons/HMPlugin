@@ -154,11 +154,11 @@ final class EasyEvents {
 
                 // Saltar duele: EventManager.onJump
                 new HMEvent("salto", "Saltar duele", "Durante 3 minutos, saltar te quita medio corazón.",
-                        HMEvent.EASY, 6, 24, 180) {
+                        HMEvent.EASY, 5, 24, 180) {
                 },
 
                 new HMEvent("terremoto", "Terremoto", "Durante 1 minuto la tierra tiembla y los techos de las cuevas "
-                        + "se derrumban. Salgan a la superficie.", HMEvent.EASY, 6, 24, 60) {
+                        + "se derrumban. Salgan a la superficie.", HMEvent.EASY, 5, 24, 60) {
                     long t;
 
                     @Override
@@ -185,7 +185,7 @@ final class EasyEvents {
                 },
 
                 new HMEvent("paranoia", "Paranoia", "Durante 3 minutos todos tienen el efecto de Oscuridad.",
-                        HMEvent.EASY, 6, 24, 180) {
+                        HMEvent.EASY, 5, 24, 180) {
                     @Override
                     protected void second(int elapsed) {
                         // se renueva cada segundo: la leche no sirve y los que entran tambien lo reciben
@@ -201,7 +201,7 @@ final class EasyEvents {
     private static final class Ragdoll extends HMEvent implements Listener {
         Ragdoll() {
             super("ragdoll", "Ragdoll", "Durante 3 minutos cada golpe de un mob te lanza 5 veces más lejos.",
-                    HMEvent.EASY, 6, 24, 180);
+                    HMEvent.EASY, 5, 24, 180);
         }
 
         @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
