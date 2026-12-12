@@ -90,6 +90,7 @@ public class StatsManager implements Listener {
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onDeath(PlayerDeathEvent e) {
         Player p = e.getEntity();
+        if (ScoreboardManager.isGuest(p)) return; // los regalitos no salen en las stats
         int day = GameManager.getInstance().getDay();
         Location l = p.getLocation();
         EntityDamageEvent last = p.getLastDamageCause();
@@ -194,6 +195,7 @@ public class StatsManager implements Listener {
     // --- Stats del juego ---
 
     private void snapshot(Player p) {
+        if (ScoreboardManager.isGuest(p)) return; // si antes jugaba, quedan congeladas las de entonces
         ConfigurationSection s = player(p);
         s.set("nombre", p.getName());
         s.set("horas_jugadas", round(p.getStatistic(Statistic.PLAY_ONE_MINUTE) / 72000.0)); // ticks
@@ -254,11 +256,13 @@ public class StatsManager implements Listener {
     }
 
     private void add(Player p, String key, int amount) {
+        if (ScoreboardManager.isGuest(p)) return; // nada de lo que hace un regalito cuenta
         ConfigurationSection s = player(p);
         s.set(key, s.getInt(key) + amount);
     }
 
     private void addDouble(Player p, String key, double amount) {
+        if (ScoreboardManager.isGuest(p)) return;
         ConfigurationSection s = player(p);
         s.set(key, s.getDouble(key) + amount);
     }
@@ -268,7 +272,7 @@ public class StatsManager implements Listener {
     }
 
     private void first(String record, Player p) {
-        if (!data.isSet("records." + record)) set("records." + record, p, GameManager.getInstance().getDay());
+        if (!ScoreboardManager.isGuest(p) && !data.isSet("records." + record)) set("records." + record, p, GameManager.getInstance().getDay());
     }
 
     private void set(String path, Player p, int day) {

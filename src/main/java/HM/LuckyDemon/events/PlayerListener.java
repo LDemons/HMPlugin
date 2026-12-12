@@ -131,7 +131,8 @@ public class PlayerListener implements Listener {
 
     /** Vidas que se le cobrarian por inactividad al entrar (0 si esta conectado o nunca entro). */
     public static int inactivityPending(OfflinePlayer p) {
-        if (p.isOnline() || !p.hasPlayedBefore()) return 0;
+        // El regalito no tiene vidas: si vuelve a ser jugador, sigue con las que tenia
+        if (p.isOnline() || !p.hasPlayedBefore() || HM.LuckyDemon.managers.ScoreboardManager.isGuest(p)) return 0;
         long start = GameManager.getInstance().getStartDate().atStartOfDay(java.time.ZoneId.systemDefault())
                 .toInstant().toEpochMilli();
         // desde la ultima salida, el inicio del HM o el ultimo castigo (si no, tras /hm resetlives se castigaria otra vez)
@@ -166,6 +167,7 @@ public class PlayerListener implements Listener {
             HMPlugin.getInstance().getLogger().warning("No se pudo revisar la inactividad de " + e.getName() + ": " + ex);
         }
         if (HMPlugin.getInstance().getConfig().getBoolean("game.ban_enabled", true) && !p.isOp()
+                && !HM.LuckyDemon.managers.ScoreboardManager.isGuest(p)
                 && HM.LuckyDemon.managers.LivesManager.getInstance().getLives(p) <= 0) {
             e.disallow(org.bukkit.event.player.AsyncPlayerPreLoginEvent.Result.KICK_BANNED,
                     MessageUtils.format(NO_LIVES_KICK));
@@ -233,11 +235,13 @@ public class PlayerListener implements Listener {
 
         if (onlinePlayers < minPlayers) {
             e.setCancelled(true);
+            // Aunque no se pueda pasar la noche, tocar la cama reinicia los phantoms
+            e.getPlayer().setStatistic(org.bukkit.Statistic.TIME_SINCE_REST, 0);
             MessageUtils.send(e.getPlayer(),
                     "<red>⚠ Se requieren al menos <bold>" + minPlayers
                             + " jugadores</bold> durmiendo para pasar la noche.");
             MessageUtils.send(e.getPlayer(),
-                    "<gray>Actualmente hay <yellow>" + onlinePlayers + "<gray> jugador(es) conectado(s).");
+                    "<gray>Actualmente hay <yellow>" + onlinePlayers + "<gray> jugador(es) conectado(s). (Pero te has relajado, <green>los Phantoms se han reiniciado<gray>)");
             e.getPlayer().playSound(e.getPlayer().getLocation(), Sound.ENTITY_VILLAGER_NO, 1.0f, 1.0f);
             return;
         }
@@ -261,7 +265,8 @@ public class PlayerListener implements Listener {
     private static void sleepCheck(World world, int minPlayers) {
         // Con tormenta (Death Train) no se duerme: si empezo mientras dormian, no se pasa la noche ni se toca
         if (world.isDayTime() || world.hasStorm()) return;
-        if (world.getPlayers().stream().filter(Player::isDeeplySleeping).count() < minPlayers) return;
+        if (world.getPlayers().stream().filter(p -> p.isDeeplySleeping()
+                && !HM.LuckyDemon.managers.ScoreboardManager.isGuest(p)).count() < minPlayers) return;
         // Al amanecer el juego despierta a los que siguen en la cama
         world.setFullTime((world.getFullTime() / 24000 + 1) * 24000);
     }
@@ -927,6 +932,14 @@ public class PlayerListener implements Listener {
             player.spigot().respawn();
         }, 1L);
 
+        // Regalito: muere como en vanilla y solo el se entera (sin vidas, Death Train, titulos, sonidos ni webhook)
+        if (HM.LuckyDemon.managers.ScoreboardManager.isGuest(player)) {
+            Component own = e.deathMessage();
+            e.deathMessage(null);
+            if (own != null) player.sendMessage(own);
+            return;
+        }
+
         HM.LuckyDemon.managers.LivesManager livesManager = HM.LuckyDemon.managers.LivesManager.getInstance();
         int remainingLives = livesManager.removeLife(player);
         if (remainingLives > 0) {
@@ -1082,6 +1095,16 @@ public class PlayerListener implements Listener {
                 }
             }
         }, 2L);
+    }
+
+    /** Regalito: no le hace dano a otros jugadores (golpes, flechas, TNT encendida por el). */
+    @EventHandler(priority = org.bukkit.event.EventPriority.LOWEST, ignoreCancelled = true)
+    public void onGuestHit(org.bukkit.event.entity.EntityDamageByEntityEvent e) {
+        if (!(e.getEntity() instanceof Player victim)) return;
+        org.bukkit.entity.Entity d = e.getDamager();
+        if (d instanceof org.bukkit.entity.Projectile pr && pr.getShooter() instanceof org.bukkit.entity.Entity s) d = s;
+        if (d instanceof org.bukkit.entity.TNTPrimed t && t.getSource() != null) d = t.getSource();
+        if (d instanceof Player p && p != victim && HM.LuckyDemon.managers.ScoreboardManager.isGuest(p)) e.setCancelled(true);
     }
 
     @EventHandler

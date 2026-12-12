@@ -86,7 +86,14 @@ public class ScoreboardManager {
     }
 
     /** Rangos con imagen en el pack (fuente hmplugin:ranks, U+E700 + indice). Guardados en config.yml, ranks.<uuid>. */
-    public static final java.util.List<String> RANKS = java.util.List.of("pipol", "mod", "admin");
+    /** Regalito: juega para probar el server sin afectar a nadie (sin vidas, Death Train, anuncios, stats ni eventos). */
+    public static final String GUEST = "regalito";
+
+    public static final java.util.List<String> RANKS = java.util.List.of("pipol", "mod", "admin", GUEST);
+
+    public static boolean isGuest(org.bukkit.OfflinePlayer p) {
+        return GUEST.equals(getRank(p));
+    }
 
     public static String getRank(org.bukkit.OfflinePlayer p) {
         String r = HMPlugin.getInstance().getConfig().getString("ranks." + p.getUniqueId());
@@ -116,12 +123,15 @@ public class ScoreboardManager {
                 : ObjectContents.playerHead(player.getName());
         String rank = getRank(player);
         // Hermanos y no hijos: lo que cuelga del rango heredaria su fuente y saldria en cuadrados
-        Component start = rank == null ? Component.empty()
+        Component icon = rank == null ? Component.empty()
                 : Component.text(String.valueOf((char) (0xE700 + RANKS.indexOf(rank))))
                         .font(net.kyori.adventure.key.Key.key("hmplugin", "ranks")).color(NamedTextColor.WHITE);
-        return Component.textOfChildren(start, rank == null ? Component.empty() : Component.text(" "),
-                Component.object(head))
-                .append(Component.text(" ❤ ", color))
+        boolean guest = GUEST.equals(rank); // el regalo va en lugar del corazon, no delante de la cabeza
+        boolean before = rank != null && !guest;
+        return Component.textOfChildren(before ? icon : Component.empty(),
+                before ? Component.text(" ") : Component.empty(), Component.object(head))
+                .append(guest ? Component.textOfChildren(Component.text(" "), icon, Component.text(" "))
+                        : Component.text(" ❤ ", color))
                 .append(HM.LuckyDemon.events.CelestialLifeListener.hasLife(player)
                         ? Component.text("❤ ", NamedTextColor.AQUA) : Component.empty())
                 .colorIfAbsent(NamedTextColor.WHITE);

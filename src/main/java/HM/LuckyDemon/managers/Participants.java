@@ -56,9 +56,12 @@ public final class Participants {
     /** Los participantes; si la lista esta vacia (server de pruebas), todos los que entraron alguna vez. */
     public static List<OfflinePlayer> all() {
         List<String> ids = ids();
+        // Los regalitos no cuentan nunca (final, lista de servidores, eventos, creditos)
         if (ids.isEmpty())
-            return Arrays.stream(Bukkit.getOfflinePlayers()).filter(p -> p.getName() != null).toList();
-        return ids.stream().map(id -> Bukkit.getOfflinePlayer(UUID.fromString(id))).toList();
+            return Arrays.stream(Bukkit.getOfflinePlayers())
+                    .filter(p -> p.getName() != null && !ScoreboardManager.isGuest(p)).toList();
+        return ids.stream().map(id -> Bukkit.getOfflinePlayer(UUID.fromString(id)))
+                .filter(p -> !ScoreboardManager.isGuest(p)).toList();
     }
 
     /** Vidas contando la inactividad que se le cobraria al entrar (se cobra recien en el login). */

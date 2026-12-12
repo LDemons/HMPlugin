@@ -10,6 +10,7 @@ Plugin de Paper (26.3, Java 25) inspirado en Permadeath, a estilo propio. Cada d
 - No entrar al server 7 dias seguidos quita 1 vida (una por cada 7 dias); se anuncia al volver.
 - Mensajes y sonido de muerte propios, cabeza del jugador al morir, corazones en el tab, menciones en el chat (`@jugador`, `@everyone`) y avisos a Discord.
 - En el tab y en el chat cada jugador sale con la cabeza de su skin y un corazon con sus vidas: verde 3, amarillo 2, rojo 1, gris 0.
+- **Regalitos**: invitados que solo vienen a probar el server. Llevan un regalo en vez del corazon y no afectan a nadie: no tienen vidas, al morir no causan tormenta ni anuncios, nada de lo que hacen cuenta para las stats, no cuentan como jugadores y no le hacen dano a otros jugadores. Pueden jugar los eventos (en Mi Broski y Papa caliente solo con otros regalitos).
 - En la lista de servidores del menu de Minecraft: icono del HM, dia actual, jugadores restantes (con vidas) y el ultimo evento de dificultad con hace cuanto fue. Los textos van centrados. Al pasar el raton por el contador de jugadores salen todos con sus vidas. El paquete de recursos del server tambien lleva el icono del HM.
 - Participantes: solo cuentan los jugadores de la edicion (el dia 1 se anotan solos los que entran; despues los agrega un OP). Las vidas que se perderian por inactividad ya se descuentan. Cuando no queda nadie con vidas, o el dia 81 queda uno solo (el campeon), se avisa a los OP.
 - Creditos finales (`/hm creditos`, los lanza un OP): la pantalla se va a negro, suena una cancion para todos y todos pasan a ver una camara que recorre el mundo: 0 0, el lugar donde murio cada caido, el Nether, el End, The Beginning, The Labyrinth y el campeon con fuegos artificiales. Despues de HM salen la inspiracion (Permadeath, de ElRichMC), el host (Palgato) y la ayuda (Pelaoordinario y MrSkeletoon). Con cada toma sale una tarjeta (caidos con dia y como murieron, agrupados por dimension, el campeon, las muertes totales, los creditos y "Infinitas gracias por jugar"), con cortes a negro entre toma y toma. Mientras pasan solo se oye la cancion y no se ven la barra del dia ni los temporizadores. Al terminar cada uno vuelve a donde estaba. Las canciones se ponen en `plugins/HMPlugin/creditos/` (.ogg) y se descargan junto con el pack del plugin al entrar.
@@ -26,7 +27,7 @@ Plugin de Paper (26.3, Java 25) inspirado en Permadeath, a estilo propio. Cada d
 ## Dia 10
 
 - Mas mobs hostiles en el Overworld y el End: el tope pasa de 70 a 120 (el Nether queda en 70). En el Overworld y el Nether los mobs aparecen mas despacio (no reaparecen al instante al matarlos). Nunca mas de 8 magma cubes ni 12 Sulfur Cubes naturales alrededor de cada jugador.
-- Para pasar la noche tienen que dormir al menos 4 jugadores.
+- Para pasar la noche tienen que dormir al menos 4 jugadores. Si no hay 4 conectados, acostarse igual reinicia el contador de los phantoms.
 - Aranas con 1 a 3 efectos aleatorios (Speed III, Fuerza IV, Salto V, Regeneracion IV, Resistencia III, Invisibilidad, Glowing o Caida Lenta).
 - Creaking con Fuerza I y Speed I.
 - 3% de que salga una arana de cueva al romper una vasija.

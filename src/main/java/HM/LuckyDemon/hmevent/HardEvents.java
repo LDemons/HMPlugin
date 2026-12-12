@@ -325,10 +325,16 @@ final class HardEvents {
 
         // Tambien tras reiniciar el server (los grupos estan en memoria)
         private void pair() {
-            List<UUID> all = new ArrayList<>(players().map(Player::getUniqueId).toList());
-            Collections.shuffle(all);
-            for (int i = 0; i + 1 < all.size(); i += 2) groups.add(new ArrayList<>(all.subList(i, i + 2)));
-            if (all.size() % 2 == 1 && !groups.isEmpty()) groups.getLast().add(all.getLast());
+            // Regalitos solo con regalitos: si uno muere no se lleva a un jugador de verdad
+            for (boolean guests : new boolean[]{false, true}) {
+                List<UUID> all = new ArrayList<>(players()
+                        .filter(p -> HM.LuckyDemon.managers.ScoreboardManager.isGuest(p) == guests)
+                        .map(Player::getUniqueId).toList());
+                Collections.shuffle(all);
+                int from = groups.size();
+                for (int i = 0; i + 1 < all.size(); i += 2) groups.add(new ArrayList<>(all.subList(i, i + 2)));
+                if (all.size() % 2 == 1 && groups.size() > from) groups.getLast().add(all.getLast());
+            }
             for (List<UUID> g : groups)
                 for (UUID u : g) {
                     Player p = Bukkit.getPlayer(u);

@@ -760,6 +760,8 @@ final class MediumEvents {
         public void onHit(EntityDamageByEntityEvent e) {
             if (!EventManager.isActive(id) || !(e.getDamager() instanceof Player d) || !d.getUniqueId().equals(holder)
                     || !(e.getEntity() instanceof Player v) || players().noneMatch(q -> q == v)) return;
+            // Un regalito solo se la pasa a otro regalito
+            if (HM.LuckyDemon.managers.ScoreboardManager.isGuest(d) && !HM.LuckyDemon.managers.ScoreboardManager.isGuest(v)) return;
             if (Bukkit.getCurrentTick() - lastPass < PASS_COOLDOWN) return;
             lastPass = Bukkit.getCurrentTick();
             give(v);
@@ -834,7 +836,10 @@ final class MediumEvents {
         @Override
         protected void second(int elapsed) {
             List<Player> in = players().toList();
+            // Un regalito cerca no le hace dano a un jugador (al reves si)
             in.stream().filter(p -> in.stream().anyMatch(q -> q != p && q.getWorld().equals(p.getWorld())
+                            && (!HM.LuckyDemon.managers.ScoreboardManager.isGuest(q)
+                                || HM.LuckyDemon.managers.ScoreboardManager.isGuest(p))
                             && q.getLocation().distanceSquared(p.getLocation()) < DISTANCE * DISTANCE))
                     .forEach(p -> hurt(p, 2, DamageType.GENERIC));
         }

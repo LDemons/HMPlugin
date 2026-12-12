@@ -428,7 +428,7 @@ def build_pack(frames, out_zip):
     add_slot(files, tex)
     add_timers(files)
     # Rangos del tab y el chat (fuente hmplugin:ranks, ScoreboardManager.RANKS): imagenes de 8 de alto de Nacho
-    ranks = ["pipol", "mod", "admin"]
+    ranks = ["pipol", "mod", "admin", "regalito"]  # regalito va en lugar del corazon, no delante
     for name in ranks:
         put(f"assets/{NAMESPACE}/textures/font/rank_{name}.png", (tex / "rangos" / f"{name}.png").read_bytes())
     put(f"assets/{NAMESPACE}/font/ranks.json", {"providers": [

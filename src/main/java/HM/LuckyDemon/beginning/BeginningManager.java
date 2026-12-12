@@ -228,7 +228,8 @@ public class BeginningManager implements Listener {
                 p.teleport(world.getSpawnLocation().add(0.5, 0, 0.5));
                 p.removePotionEffect(PotionEffectType.INVISIBILITY);
                 p.sendMessage(MessageUtils.format("<light_purple>Bienvenido a The Beginning."));
-                if (!world.getPersistentDataContainer().has(firstEntryKey)) {
+                if (!world.getPersistentDataContainer().has(firstEntryKey)
+                        && !HM.LuckyDemon.managers.ScoreboardManager.isGuest(p)) { // el regalito no se lleva la bendicion
                     world.getPersistentDataContainer().set(firstEntryKey, PersistentDataType.STRING, p.getName());
                     AchievementListener.grant(p, "yokoso");
                     bless(p);

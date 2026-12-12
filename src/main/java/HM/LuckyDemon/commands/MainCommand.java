@@ -279,7 +279,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             }
             String rank = args.length >= 3 ? args[1].toLowerCase() : "";
             if (!rank.equals("quitar") && !HM.LuckyDemon.managers.ScoreboardManager.RANKS.contains(rank)) {
-                MessageUtils.send(player, "<yellow>Uso: /hm rango <pipol|mod|admin|quitar> <jugador>");
+                MessageUtils.send(player, "<yellow>Uso: /hm rango <pipol|mod|admin|regalito|quitar> <jugador>");
                 return true;
             }
             org.bukkit.OfflinePlayer target = Bukkit.getOfflinePlayerIfCached(args[2]);

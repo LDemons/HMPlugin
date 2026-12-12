@@ -127,7 +127,7 @@ public class Day80Listener implements Listener {
 
             // Estar pegado a otro jugador (2 bloques) hace medio corazón por segundo
             for (Player other : p.getLocation().getNearbyPlayers(2)) {
-                if (other != p && playing(other)) {
+                if (other != p && playing(other) && !HM.LuckyDemon.managers.ScoreboardManager.isGuest(other)) {
                     p.damage(1.0, DamageSource.builder(DamageType.GENERIC).build());
                     break;
                 }
