@@ -763,51 +763,37 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                     }
                 }
                 MessageUtils.send(player, "");
-                MessageUtils.send(player, "<yellow>Usa: /hm finalmsg <jugador> <texto>");
+                MessageUtils.send(player, "<yellow>Usa: /hm finalmsg <jugador> [caso] <texto|borrar>");
                 return true;
             }
 
-            if (args.length < 3) {
-                // Mostrar mensaje de un jugador específico
-                Player target = Bukkit.getPlayer(args[1]);
-                org.bukkit.OfflinePlayer offlineTarget = target != null ? target : Bukkit.getOfflinePlayer(args[1]);
-
-                if (offlineTarget.getUniqueId() == null) {
-                    MessageUtils.send(player, "<red>Jugador no encontrado.");
-                    return true;
-                }
-
-                String finalMsg = HMPlugin.getInstance().getConfig()
-                        .getString("death_messages." + offlineTarget.getUniqueId().toString() + ".life3", null);
-
-                if (finalMsg != null) {
-                    MessageUtils.send(player, "<dark_red>Mensaje final de " + args[1] + "<gray>: <white>" + finalMsg);
-                } else {
-                    MessageUtils.send(player, "<yellow>No hay mensaje final configurado para " + args[1]);
-                }
-                MessageUtils.send(player, "<gray>Usa: /hm finalmsg " + args[1] + " <texto> para configurar");
-                return true;
-            }
-
-            // Configurar mensaje final
             Player target = Bukkit.getPlayer(args[1]);
             org.bukkit.OfflinePlayer offlineTarget = target != null ? target : Bukkit.getOfflinePlayer(args[1]);
-
-            StringBuilder messageBuilder = new StringBuilder();
-            for (int i = 2; i < args.length; i++) {
-                messageBuilder.append(args[i]);
-                if (i < args.length - 1) {
-                    messageBuilder.append(" ");
-                }
-            }
-            String finalMessage = messageBuilder.toString();
-
-            String configPath = "death_messages." + offlineTarget.getUniqueId().toString() + ".life3";
-            HMPlugin.getInstance().getConfig().set(configPath, finalMessage);
-            HMPlugin.getInstance().saveConfig();
-
             String targetName = offlineTarget.getName() != null ? offlineTarget.getName() : args[1];
-            MessageUtils.send(player, "<green>¡Mensaje final de <dark_red>" + targetName + "<green> configurado!");
+
+            if (args.length < 3) {
+                // Mostrar el mensaje normal y los de cada caso
+                String finalMsg = HM.LuckyDemon.managers.FinalMessages.get(offlineTarget, "normal");
+                MessageUtils.send(player, "<dark_red>Mensaje final de " + targetName + "<gray>: <white>"
+                        + (finalMsg != null ? finalMsg : "<yellow>(ninguno)"));
+                HM.LuckyDemon.managers.FinalMessages.special(offlineTarget).forEach((c, t) ->
+                        MessageUtils.send(player, "<gray>  " + c + ": <white>" + t));
+                MessageUtils.send(player, "<gray>Usa: /hm finalmsg " + targetName + " [caso] <texto|borrar>");
+                return true;
+            }
+
+            // Sin caso valido delante, todo es el texto normal (como antes)
+            boolean hasCase = args.length >= 4 && HM.LuckyDemon.managers.FinalMessages.isCase(args[2]);
+            String caso = hasCase ? args[2].toLowerCase() : "normal";
+            String finalMessage = String.join(" ", Arrays.copyOfRange(args, hasCase ? 3 : 2, args.length));
+
+            if (finalMessage.equalsIgnoreCase("borrar")) {
+                HM.LuckyDemon.managers.FinalMessages.set(offlineTarget, caso, null);
+                MessageUtils.send(player, "<green>Mensaje final de <dark_red>" + targetName + "<green> (" + caso + ") borrado.");
+                return true;
+            }
+            HM.LuckyDemon.managers.FinalMessages.set(offlineTarget, caso, finalMessage);
+            MessageUtils.send(player, "<green>¡Mensaje final de <dark_red>" + targetName + "<green> (" + caso + ") configurado!");
             MessageUtils.send(player, "<gray>Vista previa: <white><italic>\"" + finalMessage + "\"");
             return true;
         }
@@ -920,6 +906,10 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                 return Arrays.stream(Bukkit.getOfflinePlayers()).map(org.bukkit.OfflinePlayer::getName)
                         .filter(n -> n != null && n.toLowerCase().startsWith(args[2].toLowerCase()))
                         .collect(Collectors.toList());
+            }
+            if (subcommand.equals("finalmsg") && sender.isOp()) {
+                return HM.LuckyDemon.managers.FinalMessages.cases().stream()
+                        .filter(s -> s.startsWith(args[2].toLowerCase())).collect(Collectors.toList());
             }
             if (subcommand.equals("creditos") && args[1].equalsIgnoreCase("prueba") && sender.isOp()) {
                 return HM.LuckyDemon.utils.Credits.songs().stream().filter(s -> s.startsWith(args[2].toLowerCase()))

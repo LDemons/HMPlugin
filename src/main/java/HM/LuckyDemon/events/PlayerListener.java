@@ -965,10 +965,9 @@ public class PlayerListener implements Listener {
             customMessage = HMPlugin.getInstance().getConfig()
                     .getString("death_messages." + player.getUniqueId().toString() + ".life2", null);
         } else if (lostLifeNumber == 3) {
-            // Mensaje final configurado por el admin o predeterminado
-            customMessage = HMPlugin.getInstance().getConfig()
-                    .getString("death_messages." + player.getUniqueId().toString() + ".life3",
-                            "Este es tu final... no hay vuelta atrás.");
+            // Mensaje final del admin (/hm finalmsg), segun el caso de muerte, o predeterminado
+            customMessage = HM.LuckyDemon.managers.FinalMessages.pick(player, e);
+            if (customMessage == null) customMessage = "Este es tu final... no hay vuelta atrás.";
         }
 
         // Obtener la causa de muerte ANTES de modificar el mensaje

@@ -92,6 +92,7 @@ public class TotemFailListener implements Listener {
         if (failed) {
             // CANCELAR la resurrección
             e.setCancelled(true);
+            HM.LuckyDemon.managers.FinalMessages.totemFailed(player);
             // Cancelada, el juego no gasta el totem de la mano: se quita aqui para que el fallo cueste
             // (el del inventario ya se gastó arriba)
             if (hand != null) {
