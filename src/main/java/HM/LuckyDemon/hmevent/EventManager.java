@@ -271,11 +271,18 @@ public final class EventManager implements Listener {
         reminderDirty = true;
         Active a = new Active(ev, elapsed);
         active.put(ev.id, a);
+        if (elapsed == 0) {
+            List<Player> playing = EasyEvents.players().toList();
+            playing.forEach(HM.LuckyDemon.managers.StatsManager.get()::eventStarted);
+            HM.LuckyDemon.managers.StatsManager.get().eventStart(ev.id, ev.name, ev.owner(),
+                    HM.LuckyDemon.managers.GameManager.getInstance().getDay(), playing.stream().map(Player::getName).toList());
+        }
         if (ev.bar()) Bukkit.getServer().showBossBar(a.bar);
         save();
     }
 
     private void stop(Active a) {
+        HM.LuckyDemon.managers.StatsManager.get().eventEnd(a.ev.id, "parado"); // no hace nada si second() ya lo cerro
         a.ev.end();
         Bukkit.getServer().hideBossBar(a.bar);
         active.remove(a.ev.id);
@@ -289,6 +296,8 @@ public final class EventManager implements Listener {
             a.elapsed++;
             a.ev.second(a.elapsed);
             if ((a.ev.seconds > 0 && a.elapsed >= a.ev.seconds) || a.ev.done()) {
+                HM.LuckyDemon.managers.StatsManager.get().eventEnd(a.ev.id,
+                        a.ev.seconds > 0 && a.elapsed >= a.ev.seconds ? "tiempo" : "completado");
                 a.ev.finish();
                 EasyEvents.players().filter(p -> !diedInEvent.contains(p.getUniqueId()))
                         .forEach(HM.LuckyDemon.events.AchievementListener::eventSurvived);
@@ -493,6 +502,7 @@ public final class EventManager implements Listener {
         left.remove(e.getPlayer().getUniqueId());
         if (abandoned.remove(e.getPlayer().getUniqueId())) {
             save();
+            HM.LuckyDemon.managers.StatsManager.get().eventAbandoned(e.getPlayer());
             EventPenalty.add(e.getPlayer(), LEAVE_HEARTS, System.currentTimeMillis() + LEAVE_PENALTY_MS,
                     "Abandonaste un evento de dificultad: pierdes " + LEAVE_HEARTS + " corazones por 2 horas.");
         }
@@ -506,6 +516,11 @@ public final class EventManager implements Listener {
         if (launching || !active.isEmpty()) {
             diedInEvent.add(e.getPlayer().getUniqueId());
             HM.LuckyDemon.events.AchievementListener.diedInEvent(e.getPlayer());
+            // si aun gira la tragamonedas no hay evento activo: cuenta como "Tragamonedas"
+            Map<String, String> names = new LinkedHashMap<>();
+            active.values().forEach(a -> names.put(a.ev.id, a.ev.name));
+            if (names.isEmpty()) names.put("tragamonedas", "Tragamonedas");
+            HM.LuckyDemon.managers.StatsManager.get().eventDeath(e.getPlayer(), names);
         }
     }
 

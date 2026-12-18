@@ -35,6 +35,7 @@ public final class EventPenalty {
         more[old.length] = until;
         more[old.length + 1] = hearts * 2L;
         p.getPersistentDataContainer().set(KEY, PersistentDataType.LONG_ARRAY, more);
+        HM.LuckyDemon.managers.StatsManager.get().eventHearts(p, hearts);
         MessageUtils.send(p, "<red>" + why);
         PlayerListener.updateHealth(p);
     }

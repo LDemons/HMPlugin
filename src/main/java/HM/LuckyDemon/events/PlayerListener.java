@@ -998,6 +998,7 @@ public class PlayerListener implements Listener {
                 ? customMessage.replace("%player%", victim)
                 : victim + " ha muerto y ahora descansa en paz";
         line = Character.toUpperCase(line.charAt(0)) + line.substring(1) + (line.endsWith(".") ? "" : ".");
+        HM.LuckyDemon.managers.StatsManager.get().deathText(player, line);
         Component deathMsg = MessageUtils.format("<gray><italic>" + line);
 
         // Hacer el mensaje de muerte de Minecraft en blanco
@@ -1029,7 +1030,17 @@ public class PlayerListener implements Listener {
         HM.LuckyDemon.utils.DeathTitle.play(player, remainingLives <= 0 ? "<red><bold>¡Permadeath!" : "<red><bold>Una vida menos");
 
         player.getWorld().strikeLightningEffect(player.getLocation());
-        player.getWorld().playSound(player.getLocation(), Sound.ENTITY_WITHER_SPAWN, 1.0f, 1.0f);
+        if (remainingLives > 0) {
+            player.getWorld().playSound(player.getLocation(), Sound.ENTITY_WITHER_SPAWN, 1.0f, 1.0f);
+        } else {
+            // Permaban como el original: blaze en el tono mas grave a todo volumen y a los 5 s caballo esqueleto
+            for (Player online : Bukkit.getOnlinePlayers())
+                online.playSound(online.getLocation(), Sound.ENTITY_BLAZE_DEATH, Float.MAX_VALUE, 0.5f);
+            Bukkit.getScheduler().runTaskLater(HMPlugin.getInstance(), () -> {
+                for (Player online : Bukkit.getOnlinePlayers())
+                    online.playSound(online.getLocation(), Sound.ENTITY_SKELETON_HORSE_DEATH, 10f, 1f);
+            }, 100L);
+        }
         // El Death Train vive en el Overworld aunque se muera en otro mundo (Nether, End, The Beginning)
         World world = Bukkit.getWorlds().get(0);
 
@@ -1062,6 +1073,7 @@ public class PlayerListener implements Listener {
             // Sonido de muerte personalizado para TODOS los jugadores (caballo esqueleto +
             // blaze)
             for (Player online : Bukkit.getOnlinePlayers()) {
+                if (remainingLives <= 0) break; // el permaban ya tiene los suyos
                 online.playSound(online.getLocation(), Sound.ENTITY_SKELETON_HORSE_DEATH, 1.0f, 0.8f);
                 online.playSound(online.getLocation(), Sound.ENTITY_BLAZE_DEATH, 1.0f, 0.6f);
             }

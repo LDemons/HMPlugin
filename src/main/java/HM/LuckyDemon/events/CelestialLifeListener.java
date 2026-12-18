@@ -85,7 +85,10 @@ public class CelestialLifeListener implements Listener {
         if (!active()) return;
         eventData().set(key("celestial_event"), PersistentDataType.BYTE, DONE);
         for (Player p : Bukkit.getOnlinePlayers()) {
-            if (state(p) == HAS) AchievementListener.grant(p, "plot_armor");
+            if (state(p) == HAS) {
+                AchievementListener.grant(p, "plot_armor");
+                HM.LuckyDemon.managers.StatsManager.get().celestial(p, false);
+            }
             clear(p);
         }
     }
@@ -156,6 +159,7 @@ public class CelestialLifeListener implements Listener {
         if (s != HAS || !inEnd(p)) return;
         save(e, p);
         p.getPersistentDataContainer().set(key("celestial_life"), PersistentDataType.BYTE, LOST);
+        HM.LuckyDemon.managers.StatsManager.get().celestial(p, true);
         ScoreboardManager.getInstance().updateTabName(p);
         resist(p);
 

@@ -22,7 +22,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
-import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 import java.io.File;
@@ -74,14 +73,104 @@ public class StatsManager implements Listener {
 
     // --- Contadores llamados desde otros listeners ---
 
-    /** Totem usado (TotemFailListener): popeado o fallado. */
-    public void totem(Player p, boolean failed) {
+    /** Totem usado (TotemFailListener): popeado o fallado; labyrinth = Totem del Laberinto, medal = Medalla. */
+    public void totem(Player p, boolean failed, boolean labyrinth, boolean medal) {
+        if (ScoreboardManager.isGuest(p)) return;
         add(p, failed ? "totems_fallados" : "totems_popeados", 1);
-        if (!failed) first("primer_totem", p);
+        if (medal) {
+            List<String> days = new ArrayList<>(player(p).getStringList("medalla_usada"));
+            days.add("Dia " + GameManager.getInstance().getDay() + " ("
+                    + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + ")");
+            player(p).set("medalla_usada", days);
+        } else {
+            add(p, labyrinth ? "totems_del_laberinto" : "totems_normales", 1);
+        }
+        if (failed) return;
+        first("primer_totem", p);
+        ConfigurationSection st = player(p);
+        if (!st.isSet("dia_primer_totem")) st.set("dia_primer_totem", GameManager.getInstance().getDay());
     }
 
     public void nightmare(Player p) {
         add(p, "pesadillas", 1);
+    }
+
+    // --- Eventos de dificultad (EventManager / EventPenalty) ---
+
+    /** Al empezar un evento (no al retomarlo tras reiniciar): cuenta para los que estan jugando. */
+    public void eventStarted(Player p) {
+        add(p, "eventos_jugados", 1);
+    }
+
+    /** Murio durante estos eventos, id -> nombre (EventManager.onDeath, despues de que onDeath anoto la muerte). */
+    public void eventDeath(Player p, Map<String, String> events) {
+        if (ScoreboardManager.isGuest(p) || events.isEmpty()) return;
+        add(p, "eventos_muertos", 1);
+        events.values().forEach(name -> increment("muertes_por_evento." + name));
+        tagLastDeath(p, "evento", String.join(", ", events.values()));
+        events.keySet().forEach(id -> editOpenEvent(id, e -> {
+            List<Object> dead = new ArrayList<>(e.get("muertos") instanceof List<?> l ? l : List.of());
+            dead.add(p.getName());
+            e.put("muertos", dead);
+        }));
+    }
+
+    // --- Registro de eventos: cada vez que sale uno, quien jugaba, quien murio y como acabo ---
+
+    public void eventStart(String id, String name, String owner, int day, List<String> players) {
+        Map<String, Object> entry = new LinkedHashMap<>();
+        entry.put("evento", name);
+        entry.put("id", id);
+        if (owner != null) entry.put("de", owner);
+        entry.put("dia", day);
+        entry.put("inicio", LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")));
+        entry.put("jugadores", players);
+        List<Map<?, ?>> log = new ArrayList<>(data.getMapList("registro_eventos"));
+        log.add(entry);
+        data.set("registro_eventos", log);
+        save();
+    }
+
+    /** how: tiempo (duro lo que tenia que durar), completado (se cumplio antes) o parado (/hm evento parar, creditos). */
+    public void eventEnd(String id, String how) {
+        editOpenEvent(id, e -> {
+            e.put("fin", LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")));
+            e.put("resultado", how);
+        });
+    }
+
+    /** Ultima entrada de ese evento que aun no acabo. */
+    private void editOpenEvent(String id, java.util.function.Consumer<Map<Object, Object>> change) {
+        List<Map<?, ?>> log = new ArrayList<>(data.getMapList("registro_eventos"));
+        for (int i = log.size() - 1; i >= 0; i--) {
+            if (!id.equals(log.get(i).get("id")) || log.get(i).containsKey("fin")) continue;
+            Map<Object, Object> entry = new LinkedHashMap<>(log.get(i));
+            change.accept(entry);
+            log.set(i, entry);
+            data.set("registro_eventos", log);
+            save();
+            return;
+        }
+    }
+
+    public void eventHearts(Player p, int hearts) {
+        add(p, "corazones_perdidos_en_eventos", hearts);
+    }
+
+    public void eventAbandoned(Player p) {
+        add(p, "eventos_abandonados", 1);
+    }
+
+    // --- Vida celestial (CelestialLifeListener) ---
+
+    /** En orden: el primero de la lista fue el primero en perderla. */
+    public void celestial(Player p, boolean lost) {
+        if (ScoreboardManager.isGuest(p)) return;
+        String path = lost ? "vida_celestial.perdida_en_orden" : "vida_celestial.conservada";
+        List<String> list = new ArrayList<>(data.getStringList(path));
+        list.add(p.getName() + (lost ? " (Dia " + GameManager.getInstance().getDay() + ")" : ""));
+        data.set(path, list);
+        save();
     }
 
     // --- Muertes ---
@@ -125,6 +214,22 @@ public class StatsManager implements Listener {
         save();
     }
 
+    /** Texto de muerte del jugador (PlayerListener), en la entrada que acaba de anotar onDeath. */
+    public void deathText(Player p, String text) {
+        tagLastDeath(p, "texto", text);
+    }
+
+    private void tagLastDeath(Player p, String key, String value) {
+        if (ScoreboardManager.isGuest(p)) return;
+        List<Map<?, ?>> log = new ArrayList<>(data.getMapList("registro_muertes"));
+        if (log.isEmpty() || !p.getName().equals(log.getLast().get("jugador"))) return;
+        Map<Object, Object> entry = new LinkedHashMap<>(log.getLast());
+        entry.put(key, value);
+        log.set(log.size() - 1, entry);
+        data.set("registro_muertes", log);
+        save();
+    }
+
     /** Nombre del que mato: jugador, nombre especial del mob o su tipo. Null si no fue un mob (lava, caida...). */
     private static String killerName(EntityDamageEvent last) {
         if (!(last instanceof EntityDamageByEntityEvent byEntity)) return null;
@@ -146,13 +251,6 @@ public class StatsManager implements Listener {
         if (damager instanceof Player attacker && attacker != victim) add(attacker, "fuego_amigo_golpes", 1);
     }
 
-    @EventHandler
-    public void onWorldChange(PlayerChangedWorldEvent e) {
-        Player p = e.getPlayer();
-        String record = worldRecord(p.getWorld());
-        if (record != null && playing(p)) first(record, p);
-    }
-
     private static String worldRecord(World w) {
         if (w.getName().equals("hm_the_beginning")) return "primero_en_the_beginning";
         if (w.getName().equals("hm_labyrinth")) return "primero_en_the_labyrinth";
@@ -169,12 +267,15 @@ public class StatsManager implements Listener {
         save();
     }
 
-    /** Cada segundo: tiempo en The Beginning / The Labyrinth; cada 10 s primeros items; cada 5 min guarda todo. */
+    /** Cada segundo: primeros en cada dimension, tiempo en The Beginning / The Labyrinth; cada 10 s primeros items; cada 5 min guarda todo. */
     private void tick() {
         ticks++;
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (!playing(p)) continue;
             String world = p.getWorld().getName();
+            // cada segundo y no al cambiar de mundo: cuenta tambien si entro en creativo o ya estaba dentro
+            String record = worldRecord(p.getWorld());
+            if (record != null) first(record, p);
             if (world.equals("hm_the_beginning")) add(p, "segundos_en_the_beginning", 1);
             else if (world.equals("hm_labyrinth")) add(p, "segundos_en_the_labyrinth", 1);
             if (ticks % 10 == 0) {

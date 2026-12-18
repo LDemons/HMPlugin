@@ -65,6 +65,20 @@ public class ScoreboardManager {
             applyScoreboard(player);
         }
 
+        // TPS y el ping de cada uno abajo del tab, cada 2 s
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            double tps = Math.min(20, Bukkit.getTPS()[0]);
+            Component footer = Component.text("TPS: ", NamedTextColor.GRAY).append(Component.text(
+                    String.format(java.util.Locale.ROOT, "%.1f", tps),
+                    tps >= 18 ? NamedTextColor.GREEN : tps >= 15 ? NamedTextColor.YELLOW : NamedTextColor.RED));
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                int ping = p.getPing();
+                p.sendPlayerListFooter(footer.append(Component.text("  Ping: ", NamedTextColor.GRAY))
+                        .append(Component.text(ping + "ms", ping < 80 ? NamedTextColor.GREEN
+                                : ping < 150 ? NamedTextColor.YELLOW : NamedTextColor.RED)));
+            }
+        }, 40L, 40L);
+
         plugin.getLogger().info("Scoreboard de vida inicializado correctamente");
     }
 

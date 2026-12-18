@@ -286,14 +286,18 @@ final class PlayerEvents {
                 {"Fotofobia", "#FFFF66", "La luz te irrita los ojos: al sol a cielo abierto te da Oscuridad y Lentitud."},
                 {"Sordera", "#808080", "Tus oídos no captan nada: no oyes ningún sonido."},
                 {"Asma", "#20B2AA", "Al hacer esfuerzo te falta el aire: si corres te bajan las burbujas, y se recuperan cuando te quedas quieto."},
-                {"Hemofilia", "#DC143C", "Tu sangre no coagula: cada golpe te deja sangrando unos segundos."}};
+                {"Hemofilia", "#DC143C", "Tu sangre no coagula: cada golpe te deja sangrando unos segundos."},
+                {"Obesidad", "#CD853F", "Tu cuerpo pesa más de la cuenta: eres más lento, saltas menos y por huecos de 2 bloques tienes que pasar agachado y despacio."},
+                {"Hiperactividad", "#FF8C00", "No puedes estarte quieto: si te quedas parado más de 3 segundos recibes daño, y a veces cambias de casilla sin querer."}};
         private static final int GRIPE = 0, HIPO = 1, ARTRITIS = 2, FIEBRE = 3, ESQUIZOFRENIA = 5, MENINGITIS = 6,
                 MIOPIA = 7, CANCER = 8, ENANISMO = 9, HIDROFOBIA = 10, OSTEOPOROSIS = 11, HIPOTERMIA = 12, DISLEXIA = 13,
-                FOTOFOBIA = 14, SORDERA = 15, ASMA = 16, HEMOFILIA = 17;
+                FOTOFOBIA = 14, SORDERA = 15, ASMA = 16, HEMOFILIA = 17, OBESIDAD = 18, HIPERACTIVIDAD = 19;
+        private static final int RESTLESS_SECONDS = 3;
         private static final int EVERY = 150, MAX_DISEASES = 4;
         private static final int MYOPIA_CHUNKS = 4, HEAT_RADIUS = 4, BLEED_MS = 5000;
         private static final float MENINGITIS_DEGREES = 40; // giro en un solo movimiento (~1 tick)
         private static final NamespacedKey DWARF = new NamespacedKey(HMPlugin.getInstance(), "disease_dwarf");
+        private static final NamespacedKey FAT = new NamespacedKey(HMPlugin.getInstance(), "disease_fat");
         private static final NamespacedKey SKIP = new NamespacedKey(HMPlugin.getInstance(), "skip_effects");
         private static final EntityType[] GHOSTS = {EntityType.CREEPER, EntityType.WITHER_SKELETON,
                 EntityType.VINDICATOR, EntityType.RAVAGER, EntityType.WARDEN, EntityType.EVOKER, EntityType.CAVE_SPIDER,
@@ -307,7 +311,8 @@ final class PlayerEvents {
         private final Map<UUID, List<Integer>> sick = new ConcurrentHashMap<>();
         private final Map<UUID, Integer> cold = new HashMap<>();
         private final Map<UUID, Long> bleedUntil = new HashMap<>(), lastMeningitis = new HashMap<>();
-        private final Map<UUID, Location> lastPos = new HashMap<>();
+        private final Map<UUID, Location> lastPos = new HashMap<>(), restPos = new HashMap<>();
+        private final Map<UUID, Integer> stillSeconds = new HashMap<>();
         private final List<Ghost> ghosts = new ArrayList<>();
         private boolean bleeding, ownFreeze;
         private int ticks;
@@ -428,10 +433,34 @@ final class PlayerEvents {
                                 new Particle.DustOptions(org.bukkit.Color.fromRGB(150, 0, 0), 1.2f));
                     }
                 }
+                case OBESIDAD -> {
+                    effect(p, PotionEffectType.SLOWNESS, 0, 200);
+                    // x1.15 mide 2,07: en huecos de 2 el juego lo obliga a agacharse (se pasa, pero despacio)
+                    fat(p, Attribute.SCALE, 0.15);
+                    fat(p, Attribute.JUMP_STRENGTH, -0.08); // todavia sube 1 bloque
+                    fat(p, Attribute.SNEAKING_SPEED, -0.5);
+                }
+                case HIPERACTIVIDAD -> {
+                    UUID u = p.getUniqueId();
+                    Location now = p.getLocation(), before = restPos.put(u, now);
+                    boolean still = before != null && before.getWorld().equals(now.getWorld())
+                            && before.toVector().setY(0).distanceSquared(now.toVector().setY(0)) < 0.25;
+                    int s = still ? stillSeconds.merge(u, 1, Integer::sum) : 0;
+                    if (!still) stillSeconds.remove(u);
+                    if (s >= RESTLESS_SECONDS) hurt(p, 2, DamageType.MAGIC);
+                    if (r.nextInt(15) == 0) p.getInventory().setHeldItemSlot(r.nextInt(9));
+                }
                 default -> {
                     if (d == 4) effect(p, PotionEffectType.HUNGER, 0, 200); // Anemia
                 }
             }
+        }
+
+        private static void fat(Player p, Attribute attr, double amount) {
+            AttributeInstance a = p.getAttribute(attr);
+            if (a != null && a.getModifier(FAT) == null) a.addTransientModifier(new AttributeModifier(FAT, amount,
+                    attr == Attribute.SCALE ? AttributeModifier.Operation.ADD_NUMBER
+                            : AttributeModifier.Operation.ADD_SCALAR));
         }
 
         private static boolean nearHeat(Player p) {
@@ -704,6 +733,10 @@ final class PlayerEvents {
             for (Player p : Bukkit.getOnlinePlayers()) {
                 AttributeInstance a = p.getAttribute(Attribute.SCALE);
                 if (a != null) a.removeModifier(DWARF);
+                for (Attribute attr : new Attribute[]{Attribute.SCALE, Attribute.JUMP_STRENGTH, Attribute.SNEAKING_SPEED}) {
+                    AttributeInstance f = p.getAttribute(attr);
+                    if (f != null) f.removeModifier(FAT);
+                }
                 if (has(p, SORDERA)) deafen(p, false);
                 if (has(p, MIOPIA)) p.setSendViewDistance(p.getWorld().getSendViewDistance());
                 if (has(p, HIPOTERMIA)) {
@@ -716,6 +749,8 @@ final class PlayerEvents {
             bleedUntil.clear();
             lastMeningitis.clear();
             lastPos.clear();
+            restPos.clear();
+            stillSeconds.clear();
             asthmaAir.clear();
         }
     }

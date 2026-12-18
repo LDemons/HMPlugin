@@ -60,7 +60,7 @@ public class TotemFailListener implements Listener {
 
         // Solo aplicar desde día 30
         if (currentDay < 30) {
-            HM.LuckyDemon.managers.StatsManager.get().totem(player, false);
+            HM.LuckyDemon.managers.StatsManager.get().totem(player, false, labyrinthTotem, false);
             return;
         }
 
@@ -78,7 +78,7 @@ public class TotemFailListener implements Listener {
         if (hand != null && HM.LuckyDemon.items.HMItems.isItem(inv.getItem(hand), "survivor_medal")) {
             Bukkit.broadcast(MessageUtils.format("<gray>¡El jugador <white>" + player.getName()
                     + "<gray> ha usado su <gold>Medalla de Superviviente<gray>!"));
-            HM.LuckyDemon.managers.StatsManager.get().totem(player, false);
+            HM.LuckyDemon.managers.StatsManager.get().totem(player, false, false, true);
             return;
         }
 
@@ -88,7 +88,7 @@ public class TotemFailListener implements Listener {
         boolean failed = roll <= failChance;
         AchievementListener.totemRoll(player, failed);
 
-        HM.LuckyDemon.managers.StatsManager.get().totem(player, failed);
+        HM.LuckyDemon.managers.StatsManager.get().totem(player, failed, labyrinthTotem, false);
         if (failed) {
             // CANCELAR la resurrección
             e.setCancelled(true);
