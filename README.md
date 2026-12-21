@@ -46,7 +46,7 @@ Plugin de Paper (26.3, Java 25) inspirado en Permadeath, a estilo propio. Cada d
 - 50% de Bad Omen V (100 min) al matar raiders; el Bad Omen tambien da Weakness.
 - Los murcielagos dan ceguera 15 s al golpear.
 - Wardens el doble de rapidos.
-- Receta: skeleton skull + 8 bloques de oro = manzana de Notch.
+- Receta: skeleton skull + 8 bloques de oro = manzana de Notch (solo dias 20 a 29).
 - Los ravagers tienen 1% de soltar un totem.
 
 ## Dia 25
@@ -64,6 +64,7 @@ Plugin de Paper (26.3, Java 25) inspirado en Permadeath, a estilo propio. Cada d
 Desde aqui los mobs especiales llevan nombre propio (sale en las muertes).
 
 - Pisar bedrock te lanza por los aires (menos en el Nether y en The Labyrinth).
+- Ya no se puede craftear la manzana de Notch con la calavera de esqueleto.
 - **Creeper Electrico** (todos los creepers).
 - **Pillager Invisible** con ballesta Quick Charge X.
 - **Pigman Blindado** (armadura de diamante).
