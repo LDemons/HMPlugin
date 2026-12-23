@@ -64,7 +64,7 @@ public final class Participants {
                 .filter(p -> !ScoreboardManager.isGuest(p)).toList();
     }
 
-    /** Vidas contando la inactividad que se le cobraria al entrar (se cobra recien en el login). */
+    /** Vidas contando la inactividad que todavia no se cobro (se revisa cada 10 min). */
     public static int lives(OfflinePlayer p) {
         return Math.max(0, LivesManager.getInstance().getLives(p) - PlayerListener.inactivityPending(p));
     }

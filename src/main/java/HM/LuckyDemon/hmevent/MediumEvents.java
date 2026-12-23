@@ -45,6 +45,7 @@ import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -422,7 +423,7 @@ final class MediumEvents {
     }
 
     /** Wither Gigante en el techo del Nether: si sigue vivo al acabar, -3 corazones hasta el final del dia. */
-    private static final class GiantWither extends HMEvent {
+    private static final class GiantWither extends HMEvent implements Listener {
         private static final NamespacedKey MARK = new NamespacedKey(HMPlugin.getInstance(), "event_wither");
         private static final int SCALE = 3, HEALTH = 900; // vanilla 300
         private Wither wither;
@@ -497,6 +498,17 @@ final class MediumEvents {
             if (wither != null && wither.isValid()) wither.remove();
             wither = null;
             killed = false;
+        }
+
+        /** Si estaba descargado al acabar, end() no lo pudo borrar: se borra al volver a cargar. */
+        @EventHandler
+        public void onLoad(EntitiesLoadEvent e) {
+            for (Entity en : e.getEntities()) {
+                if (!(en instanceof Wither) || !en.getPersistentDataContainer().has(MARK)) continue;
+                Bukkit.getScheduler().runTask(HMPlugin.getInstance(), () -> {
+                    if (!EventManager.isActive(id)) en.remove();
+                });
+            }
         }
     }
 

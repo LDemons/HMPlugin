@@ -157,6 +157,8 @@ public class BeginningManager implements Listener {
                 .generateStructures(false)
                 .createWorld();
         world.setGameRule(GameRule.MOB_GRIEFING, false);
+        // GameManager solo lo pone al llegar al 20, en los mundos que ya existian
+        world.setGameRule(GameRule.KEEP_INVENTORY, true);
 
         // Portal de llegada en The Beginning (50, 140, 50), una sola vez
         if (!world.getPersistentDataContainer().has(portalKey)) {

@@ -322,7 +322,7 @@ public class Day70Listener implements Listener {
         }
     }
 
-    /** Empieza la lluvia de slimes (60 s). También la usa /hm slimes para probarla. */
+    /** Empieza la lluvia de slimes (60 s). También la usa /hm probar slimes para probarla. */
     public static void startSlimeRain() {
         slimeRain = 60;
         Bukkit.getServer().sendActionBar(MessageUtils.format("<green><bold>¡Lluvia de Slimes!</bold> <dark_green>Miren al cielo..."));

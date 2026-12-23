@@ -92,6 +92,32 @@ public class WebhookUtils {
         });
     }
 
+    /** Vidas perdidas por no entrar, apenas se cobran. inactiveDays: dias completos sin entrar. */
+    public static void sendInactivity(String name, UUID playerId, int livesLost, int remainingLives, int inactiveDays) {
+        boolean onlineMode = Bukkit.getOnlineMode();
+        int maxLives = LivesManager.getInstance().getMaxLives();
+        int day = GameManager.getInstance().getDay();
+
+        Bukkit.getScheduler().runTaskAsynchronously(HMPlugin.getInstance(), () -> {
+            JsonObject json = new JsonObject();
+            json.addProperty("tipo", "player_inactivity");
+            json.addProperty("playerName", name);
+            json.addProperty("playerUUID", playerId.toString());
+            json.addProperty("playerHeadUrl", headUrl(name, playerId, onlineMode));
+            json.addProperty("livesLost", livesLost);
+            json.addProperty("inactiveDays", inactiveDays);
+            json.addProperty("remainingLives", remainingLives);
+            json.addProperty("maxLives", maxLives);
+            json.addProperty("day", day);
+            json.addProperty("timestamp", System.currentTimeMillis());
+
+            String error = postJson(webhookUrl(), json.toString());
+            if (error != null) {
+                Bukkit.getLogger().warning("Error al enviar player_inactivity: " + error);
+            }
+        });
+    }
+
     public static void sendDayChange(int day, int difficultyLevel) {
         Bukkit.getScheduler().runTaskAsynchronously(HMPlugin.getInstance(), () -> {
             JsonObject json = new JsonObject();

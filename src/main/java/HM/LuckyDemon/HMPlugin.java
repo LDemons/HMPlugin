@@ -23,6 +23,7 @@ public class HMPlugin extends JavaPlugin {
 
         // Crear la carpeta de configuración si no existe
         saveDefaultConfig();
+        reloadConfig(); // primero: si esta danado y sin copia, el plugin no sigue
 
         // Mensaje de inicio en consola usando el nuevo sistema
         MessageUtils.send(this.getServer().getConsoleSender(),
@@ -102,6 +103,10 @@ public class HMPlugin extends JavaPlugin {
         // Tarea de Tormenta
         new HM.LuckyDemon.tasks.StormTask().runTaskTimer(this, 0L, 20L);
 
+        // Inactividad: al minuto de arrancar y cada 10 min
+        getServer().getScheduler().runTaskTimer(this,
+                () -> HM.LuckyDemon.events.PlayerListener.checkInactivity(), 20L * 60, 20L * 600);
+
         // DÍA 40+: Mobs en Mushroom Islands (cada 10 segundos para pruebas)
         new HM.LuckyDemon.tasks.MushroomMobTask().runTaskTimer(this, 20L * 10, 20L * 10);
 
@@ -132,6 +137,37 @@ public class HMPlugin extends JavaPlugin {
             getLogger().warning("discord_webhook vacío en config.yml: no se enviarán avisos a Discord.");
         }
         WebhookUtils.sendServerStatus("abierto");
+    }
+
+    // config.yml guarda vidas, participantes y fecha: se lee y guarda con copia (SafeYaml), no como lo hace Bukkit
+    private org.bukkit.configuration.file.FileConfiguration config;
+
+    private java.io.File configFile() {
+        return new java.io.File(getDataFolder(), "config.yml");
+    }
+
+    @Override
+    public org.bukkit.configuration.file.FileConfiguration getConfig() {
+        if (config == null) reloadConfig();
+        return config;
+    }
+
+    @Override
+    public void reloadConfig() {
+        var loaded = config == null ? HM.LuckyDemon.utils.SafeYaml.load(configFile())
+                : HM.LuckyDemon.utils.SafeYaml.reload(configFile());
+        loaded.setDefaults(org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
+                new java.io.InputStreamReader(getResource("config.yml"), java.nio.charset.StandardCharsets.UTF_8)));
+        config = loaded;
+    }
+
+    @Override
+    public void saveConfig() {
+        try {
+            HM.LuckyDemon.utils.SafeYaml.save(getConfig(), configFile());
+        } catch (java.io.IOException ex) {
+            getLogger().severe("No se pudo guardar config.yml: " + ex.getMessage());
+        }
     }
 
     @Override

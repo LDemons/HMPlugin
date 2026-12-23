@@ -46,7 +46,7 @@ public class LivesManager {
      * 
      * @return vidas restantes después de restar
      */
-    public int removeLife(Player player) {
+    public int removeLife(OfflinePlayer player) {
         int currentLives = getLives(player);
         int newLives = Math.max(0, currentLives - 1);
         setLives(player, newLives);
@@ -58,9 +58,11 @@ public class LivesManager {
      * 
      * @return vidas después de añadir
      */
-    public int addLife(Player player) {
+    public int addLife(OfflinePlayer player) {
         int currentLives = getLives(player);
-        int newLives = Math.min(MAX_LIVES, currentLives + 1);
+        // Desde el 75 el maximo es 1: guardar mas pisaria las vidas de antes
+        if (currentLives >= (GameManager.getInstance().getDay() >= ONE_LIFE_DAY ? 1 : MAX_LIVES)) return currentLives;
+        int newLives = currentLives + 1;
         setLives(player, newLives);
         return newLives;
     }

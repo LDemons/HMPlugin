@@ -46,6 +46,8 @@ public class ResourcePackServer implements Listener {
             packId = UUID.nameUUIDFromBytes(pack);
 
             http = HttpServer.create(new InetSocketAddress(port), 0);
+            // Un hilo por descarga: por defecto van de una en una y un cliente lento frena a los demas
+            http.setExecutor(java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor());
             serve("/HMPack.zip", pack);
             Credits.load(new java.io.File(plugin.getDataFolder(), "creditos"));
             byte[] music = Credits.pack();

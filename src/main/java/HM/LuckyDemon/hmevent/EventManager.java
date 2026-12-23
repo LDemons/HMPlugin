@@ -328,12 +328,13 @@ public final class EventManager implements Listener {
         });
         if (!launching && !timedActive()) {
             participants.clear();
+            left.clear(); // ya acabo: quien no volvio a tiempo no abandono nada
+            diedInEvent.clear();
             PlayerListener.releaseEventDead();
         }
-        if (!launching && active.isEmpty()) diedInEvent.clear();
     }
 
-    // Quien muere durante un evento no recibe sus castigos (morir ya es castigo); se limpia al no quedar eventos
+    // Quien muere durante un evento no recibe sus castigos (morir ya es castigo); se limpia al no quedar eventos con tiempo
     private static final Set<UUID> diedInEvent = new HashSet<>();
 
     public static boolean diedDuringEvent(UUID id) {
@@ -513,12 +514,14 @@ public final class EventManager implements Listener {
     // ignoreCancelled: la vida celestial cancela la muerte y esa no cuenta
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDeath(PlayerDeathEvent e) {
-        if (launching || !active.isEmpty()) {
+        // La Luna asesina (sin fin) solo cuenta si mata ella: las demas muertes de esos dias no son del evento
+        Map<String, String> names = new LinkedHashMap<>();
+        active.values().stream().filter(a -> a.ev.seconds > 0 || e.getPlayer() == EasyEvents.moonVictim)
+                .forEach(a -> names.put(a.ev.id, a.ev.name));
+        if (launching || !names.isEmpty()) {
             diedInEvent.add(e.getPlayer().getUniqueId());
             HM.LuckyDemon.events.AchievementListener.diedInEvent(e.getPlayer());
             // si aun gira la tragamonedas no hay evento activo: cuenta como "Tragamonedas"
-            Map<String, String> names = new LinkedHashMap<>();
-            active.values().forEach(a -> names.put(a.ev.id, a.ev.name));
             if (names.isEmpty()) names.put("tragamonedas", "Tragamonedas");
             HM.LuckyDemon.managers.StatsManager.get().eventDeath(e.getPlayer(), names);
         }
@@ -560,7 +563,7 @@ public final class EventManager implements Listener {
     // ---------------- Guardado ----------------
 
     private void load() {
-        YamlConfiguration y = YamlConfiguration.loadConfiguration(file);
+        YamlConfiguration y = HM.LuckyDemon.utils.SafeYaml.load(file);
         used.addAll(y.getStringList("used"));
         planDay = y.getInt("plan_day");
         tandas = y.getInt("tandas");
@@ -582,7 +585,7 @@ public final class EventManager implements Listener {
         y.set("abandoned", abandoned.stream().map(UUID::toString).toList());
         active.values().forEach(a -> y.set("active." + a.ev.id, a.elapsed));
         try {
-            y.save(file);
+            HM.LuckyDemon.utils.SafeYaml.save(y, file);
         } catch (IOException ex) {
             HMPlugin.getInstance().getLogger().warning("No se pudo guardar events.yml: " + ex.getMessage());
         }

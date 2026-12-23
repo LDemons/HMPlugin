@@ -45,9 +45,11 @@ public class GameManager {
                 // lo sube con setDay y asi se aplican los cambios de dia (estructuras del 40, etc.)
                 this.currentDay = HMPlugin.getInstance().getConfig().getInt("game.day", calculateCurrentDay());
             } catch (Exception e) {
-                // Si hay error, resetear a hoy
-                this.startDate = LocalDate.now();
-                this.currentDay = 1;
+                // Fecha mal escrita: se sigue en el ultimo dia guardado en vez de volver al 1
+                this.currentDay = Math.max(1, HMPlugin.getInstance().getConfig().getInt("game.day", 1));
+                this.startDate = LocalDate.now().minusDays(currentDay - 1);
+                HMPlugin.getInstance().getLogger().severe("game.start_date no es valida (" + startDateStr
+                        + "): se sigue en el dia " + currentDay + ".");
                 saveToConfig();
             }
         }
@@ -209,31 +211,6 @@ public class GameManager {
 
     public void advanceDay() {
         setDay(currentDay + 1, false);
-    }
-
-    public void reset() {
-        this.currentDay = 1;
-        this.startDate = LocalDate.now();
-        saveToConfig();
-
-        HMPlugin.getInstance().getDifficultyManager().setCurrentDay(1);
-
-        // Desactivar KeepInventory al resetear
-        for (World world : Bukkit.getWorlds()) {
-            world.setGameRule(GameRule.KEEP_INVENTORY, false);
-        }
-
-        // Remover slots bloqueados
-        HM.LuckyDemon.events.Day40InventoryListener.removeFromAllPlayers();
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            HM.LuckyDemon.events.PlayerListener.updateHealth(p);
-        }
-
-        Bukkit.broadcast(MessageUtils.format("<gold>⚠ El juego ha sido reseteado al día 1"));
-
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            p.playSound(p.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 0.5f, 1.0f);
-        }
     }
 
     public void showInfo(Player player) {

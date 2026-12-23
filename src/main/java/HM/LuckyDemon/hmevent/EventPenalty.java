@@ -30,12 +30,22 @@ public final class EventPenalty {
             MessageUtils.send(p, "<gray>Moriste durante el evento: no pierdes corazones.");
             return;
         }
+        HM.LuckyDemon.managers.StatsManager.get().eventHearts(p, hearts);
+        put(p, hearts, until, why);
+    }
+
+    /** /hm corazones quitar: hours 0 = hasta que se los devuelvan. No cuenta en las stats de eventos. */
+    public static void take(Player p, int hearts, double hours) {
+        put(p, hearts, hours > 0 ? System.currentTimeMillis() + (long) (Math.min(hours, 87_600) * HOUR) : Long.MAX_VALUE,
+                "Un administrador te quitó " + hearts + " corazones" + (hours > 0 ? " por un tiempo." : "."));
+    }
+
+    private static void put(Player p, int hearts, long until, String why) {
         long[] old = p.getPersistentDataContainer().getOrDefault(KEY, PersistentDataType.LONG_ARRAY, new long[0]);
         long[] more = Arrays.copyOf(old, old.length + 2);
         more[old.length] = until;
         more[old.length + 1] = hearts * 2L;
         p.getPersistentDataContainer().set(KEY, PersistentDataType.LONG_ARRAY, more);
-        HM.LuckyDemon.managers.StatsManager.get().eventHearts(p, hearts);
         MessageUtils.send(p, "<red>" + why);
         PlayerListener.updateHealth(p);
     }
@@ -44,7 +54,7 @@ public final class EventPenalty {
         return LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
     }
 
-    /** /hm corazones: devuelve todos los corazones quitados por eventos. */
+    /** /hm corazones: devuelve todos los corazones quitados (eventos y /hm corazones quitar). */
     public static void clear(Player p) {
         p.getPersistentDataContainer().remove(KEY);
         PlayerListener.updateHealth(p);

@@ -65,7 +65,7 @@ public class PlayerListener implements Listener {
         return new NamespacedKey(HMPlugin.getInstance(), "pending_revive");
     }
 
-    private static final String NO_LIVES_KICK = "<red><bold>TE QUEDASTE SIN VIDAS<br><br><yellow>Has perdido todas tus vidas.<br><gray>Contacta a un administrador para volver.";
+    public static final String NO_LIVES_KICK = "<red><bold>TE QUEDASTE SIN VIDAS<br><br><yellow>Has perdido todas tus vidas.<br><gray>Contacta a un administrador para volver.";
 
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
@@ -76,8 +76,10 @@ public class PlayerListener implements Listener {
         HM.LuckyDemon.items.HMItems.updateTextures(p.getEnderChest());
         if (GameManager.getInstance().getDay() == 1 && !p.isOp()) HM.LuckyDemon.managers.Participants.add(p);
         if (p.isOp()) HM.LuckyDemon.managers.Participants.checkEnd();
-        Integer lost = inactivityLost.remove(p.getUniqueId());
-        if (lost != null) {
+        int lost = HMPlugin.getInstance().getConfig().getInt(INACTIVITY_LOST + p.getUniqueId());
+        if (lost > 0) {
+            HMPlugin.getInstance().getConfig().set(INACTIVITY_LOST + p.getUniqueId(), null);
+            HMPlugin.getInstance().saveConfig();
             Bukkit.broadcast(MessageUtils.format("<red>" + p.getName() + " perdió " + lost
                     + (lost == 1 ? " vida" : " vidas") + " por no jugar " + (lost * 7) + " días seguidos."));
             p.playSound(p.getLocation(), Sound.ENTITY_ELDER_GUARDIAN_CURSE, 1f, 0.8f);
@@ -127,34 +129,51 @@ public class PlayerListener implements Listener {
 
     // Inactividad: 1 vida menos por cada 7 dias seguidos sin entrar (se avisa en onJoin)
     private static final long INACTIVE_MS = 7L * 24 * 60 * 60 * 1000;
-    private static final java.util.Map<UUID, Integer> inactivityLost = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final String INACTIVITY_LOST = "inactivity_lost."; // config.yml: vidas perdidas que faltan por anunciar
 
     /** Vidas que se le cobrarian por inactividad al entrar (0 si esta conectado o nunca entro). */
     public static int inactivityPending(OfflinePlayer p) {
         // El regalito no tiene vidas: si vuelve a ser jugador, sigue con las que tenia
         if (p.isOnline() || !p.hasPlayedBefore() || HM.LuckyDemon.managers.ScoreboardManager.isGuest(p)) return 0;
-        long start = GameManager.getInstance().getStartDate().atStartOfDay(java.time.ZoneId.systemDefault())
-                .toInstant().toEpochMilli();
-        // desde la ultima salida, el inicio del HM o el ultimo castigo (si no, tras /hm resetlives se castigaria otra vez)
-        long checked = HMPlugin.getInstance().getConfig().getLong("inactivity_checked." + p.getUniqueId(), 0);
-        long since = Math.max(p.getLastSeen(), Math.max(start, checked));
-        return (int) ((System.currentTimeMillis() - since) / INACTIVE_MS);
+        return (int) ((System.currentTimeMillis() - inactiveSince(p)) / INACTIVE_MS);
     }
 
-    private void checkInactivity(OfflinePlayer p) throws Exception {
+    // La ultima salida, el inicio del HM o hasta donde ya se cobro (si no, tras /hm resetlives se castigaria otra vez)
+    private static long inactiveSince(OfflinePlayer p) {
+        long checked = HMPlugin.getInstance().getConfig().getLong("inactivity_checked." + p.getUniqueId(), 0);
+        return Math.max(p.getLastSeen(), Math.max(editionStart(), checked));
+    }
+
+    private static long editionStart() {
+        return GameManager.getInstance().getStartDate().atStartOfDay(java.time.ZoneId.systemDefault())
+                .toInstant().toEpochMilli();
+    }
+
+    /** Tarea cada 10 min: la vida se cobra (y se avisa a Discord) al cumplirse el plazo, sin esperar a que entre. */
+    public static void checkInactivity() {
+        for (OfflinePlayer p : HM.LuckyDemon.managers.Participants.all()) chargeInactivity(p, p.getName());
+    }
+
+    // Solo en el hilo principal: config y tab no son seguros fuera
+    private static void chargeInactivity(OfflinePlayer p, String name) {
+        int weeks = inactivityPending(p);
+        if (weeks <= 0) return;
         var config = HMPlugin.getInstance().getConfig();
-        String checkPath = "inactivity_checked." + p.getUniqueId();
-        long now = System.currentTimeMillis();
-        int lost = inactivityPending(p);
-        if (lost <= 0) return;
-        // config y tab no son seguros fuera del hilo principal
-        Bukkit.getScheduler().callSyncMethod(HMPlugin.getInstance(), () -> {
-            var lives = HM.LuckyDemon.managers.LivesManager.getInstance();
-            config.set(checkPath, now);
-            lives.setLives(p, Math.max(0, lives.getLives(p) - lost));
-            return null;
-        }).get();
-        inactivityLost.put(p.getUniqueId(), lost);
+        var lives = HM.LuckyDemon.managers.LivesManager.getInstance();
+        int before = lives.getLives(p);
+        int left = Math.max(0, before - weeks);
+        // Hasta la ultima semana cobrada y no hasta ahora: asi no se regalan los dias que sobran
+        config.set("inactivity_checked." + p.getUniqueId(), inactiveSince(p) + weeks * INACTIVE_MS);
+        if (left == before) { // ya no tenia vidas: nada que cobrar ni avisar
+            HMPlugin.getInstance().saveConfig();
+            return;
+        }
+        // Se suma: puede perder varias, una por semana, antes de volver (onJoin lo anuncia y lo borra)
+        String lostPath = INACTIVITY_LOST + p.getUniqueId();
+        config.set(lostPath, config.getInt(lostPath) + before - left);
+        int days = (int) ((System.currentTimeMillis() - Math.max(p.getLastSeen(), editionStart())) / (24L * 60 * 60 * 1000));
+        lives.setLives(p, left); // guarda config.yml
+        WebhookUtils.sendInactivity(name, p.getUniqueId(), before - left, left, days);
     }
 
     // Sin vidas no se vuelve a entrar (los op si, para poder usar /hm resetlives)
@@ -162,16 +181,25 @@ public class PlayerListener implements Listener {
     public void onPreLogin(org.bukkit.event.player.AsyncPlayerPreLoginEvent e) {
         OfflinePlayer p = Bukkit.getOfflinePlayer(e.getUniqueId());
         try {
-            checkInactivity(p);
+            // La tarea ya cobra a los participantes; aqui el resto, o si se cumplio con el server apagado
+            if (inactivityPending(p) > 0) Bukkit.getScheduler().callSyncMethod(HMPlugin.getInstance(), () -> {
+                chargeInactivity(p, e.getName());
+                return null;
+            }).get();
         } catch (Exception ex) {
             HMPlugin.getInstance().getLogger().warning("No se pudo revisar la inactividad de " + e.getName() + ": " + ex);
         }
-        if (HMPlugin.getInstance().getConfig().getBoolean("game.ban_enabled", true) && !p.isOp()
-                && !HM.LuckyDemon.managers.ScoreboardManager.isGuest(p)
-                && HM.LuckyDemon.managers.LivesManager.getInstance().getLives(p) <= 0) {
+        if (lockedOut(p)) {
             e.disallow(org.bukkit.event.player.AsyncPlayerPreLoginEvent.Result.KICK_BANNED,
                     MessageUtils.format(NO_LIVES_KICK));
         }
+    }
+
+    /** Sin vidas no se puede estar en el server (los op y el regalito si). */
+    public static boolean lockedOut(org.bukkit.OfflinePlayer p) {
+        return HMPlugin.getInstance().getConfig().getBoolean("game.ban_enabled", true) && !p.isOp()
+                && !HM.LuckyDemon.managers.ScoreboardManager.isGuest(p)
+                && HM.LuckyDemon.managers.LivesManager.getInstance().getLives(p) <= 0;
     }
 
     @EventHandler
@@ -308,11 +336,11 @@ public class PlayerListener implements Listener {
         // DÍA 40+: Fuego amigo habilitado (PvP permitido)
         int currentDay = HM.LuckyDemon.managers.GameManager.getInstance().getDay();
 
-        if (e.getDamager() instanceof Player && e.getEntity() instanceof Player) {
+        // Quien lo causo, no solo quien golpea: flechas, tridentes, pociones y TNT tambien son PvP
+        if (e.getDamageSource().getCausingEntity() instanceof Player attacker && e.getEntity() instanceof Player victim
+                && attacker != victim) {
             if (currentDay >= 40) {
                 // PvP habilitado en día 40+
-                Player attacker = (Player) e.getDamager();
-                Player victim = (Player) e.getEntity();
 
                 // Mostrar mensaje la primera vez que atacan
                 if (!pvpMessageShown.contains(attacker.getUniqueId())) {
@@ -327,7 +355,6 @@ public class PlayerListener implements Listener {
 
             // Antes del día 40: Cancelar PvP
             e.setCancelled(true);
-            Player attacker = (Player) e.getDamager();
 
             // Mostrar mensaje solo la primera vez en la sesión
             if (!pvpMessageShown.contains(attacker.getUniqueId())) {
@@ -335,6 +362,28 @@ public class PlayerListener implements Listener {
                 pvpMessageShown.add(attacker.getUniqueId());
             }
         }
+    }
+
+    // Antes del 40: las pociones malas de un jugador (veneno, debilidad...) tampoco afectan a otros; las buenas si
+    @EventHandler(ignoreCancelled = true)
+    public void onPvPSplash(org.bukkit.event.entity.PotionSplashEvent e) {
+        if (GameManager.getInstance().getDay() >= 40 || !(e.getPotion().getShooter() instanceof Player thrower)
+                || !harmful(e.getPotion().getEffects())) return;
+        for (org.bukkit.entity.LivingEntity hit : e.getAffectedEntities())
+            if (hit instanceof Player && hit != thrower) e.setIntensity(hit, 0);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPvPCloud(org.bukkit.event.entity.AreaEffectCloudApplyEvent e) {
+        org.bukkit.entity.AreaEffectCloud cloud = e.getEntity();
+        if (GameManager.getInstance().getDay() >= 40 || !(cloud.getSource() instanceof Player thrower)) return;
+        List<org.bukkit.potion.PotionEffect> effects = new ArrayList<>(cloud.getCustomEffects());
+        if (cloud.getBasePotionType() != null) effects.addAll(cloud.getBasePotionType().getPotionEffects());
+        if (harmful(effects)) e.getAffectedEntities().removeIf(hit -> hit instanceof Player && hit != thrower);
+    }
+
+    private static boolean harmful(java.util.Collection<org.bukkit.potion.PotionEffect> effects) {
+        return effects.stream().anyMatch(x -> x.getType().getCategory() == org.bukkit.potion.PotionEffectTypeCategory.HARMFUL);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -1350,7 +1399,7 @@ public class PlayerListener implements Listener {
     /**
      * Crear pieza de armadura de Netherite especial (irrompible)
      */
-    private ItemStack createSpecialNetheriteArmor(Material material, String displayName) {
+    public static ItemStack createSpecialNetheriteArmor(Material material, String displayName) {
         ItemStack armor = new ItemStack(material);
         ItemMeta meta = armor.getItemMeta();
 

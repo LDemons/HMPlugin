@@ -59,6 +59,9 @@ final class EasyEvents {
                 .filter(p -> p.getGameMode() == GameMode.SURVIVAL || p.getGameMode() == GameMode.ADVENTURE);
     }
 
+    /** A quien esta matando la luna ahora mismo: es la unica muerte que cuenta como suya (puede durar dias). */
+    static Player moonVictim;
+
     static void hurt(Player p, double amount, DamageType type) {
         p.damage(amount, DamageSource.builder(type).build());
     }
@@ -103,7 +106,9 @@ final class EasyEvents {
                         players().filter(EasyEvents::looksAtMoon).findFirst().ifPresent(p -> {
                             seen = true;
                             HM.LuckyDemon.events.AchievementListener.grant(p, "auuuuuu"); // muera o le salte un totem
+                            moonVictim = p;
                             hurt(p, 1_000_000, DamageType.GENERIC);
+                            moonVictim = null;
                             Bukkit.broadcast(MessageUtils.format("<dark_red>" + p.getName()
                                     + " miró a la luna. <gray>Se acabó " + name + "."));
                         });

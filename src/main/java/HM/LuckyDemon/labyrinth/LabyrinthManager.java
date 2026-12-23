@@ -118,6 +118,8 @@ public class LabyrinthManager implements Listener {
                 .generateStructures(false)
                 .createWorld();
         world.setGameRule(GameRule.MOB_GRIEFING, false);
+        // GameManager solo lo pone al llegar al 20, en los mundos que ya existian
+        world.setGameRule(GameRule.KEEP_INVENTORY, true);
         // Siempre de noche (medianoche, sin ciclo)
         world.setGameRule(GameRule.DO_DAYLIGHT_CYCLE, false);
         // El fuego de la fragua no se apaga ni se extiende

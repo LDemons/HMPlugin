@@ -58,7 +58,7 @@ public class StatsManager implements Listener {
     public StatsManager(HMPlugin plugin) {
         instance = this;
         file = new File(plugin.getDataFolder(), "stats.yml");
-        data = YamlConfiguration.loadConfiguration(file);
+        data = HM.LuckyDemon.utils.SafeYaml.load(file);
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
     }
 
@@ -386,7 +386,7 @@ public class StatsManager implements Listener {
 
     private void save() {
         try {
-            data.save(file);
+            HM.LuckyDemon.utils.SafeYaml.save(data, file);
         } catch (IOException ex) {
             HMPlugin.getInstance().getLogger().warning("No se pudo guardar stats.yml: " + ex.getMessage());
         }

@@ -8,7 +8,7 @@ softdepend: [SkinsRestorer]
 commands:
   hm:
     description: Comando principal del plugin
-    usage: /hm [day|items|awake|mensaje|lives|resetlives|addlife|reducestorm|resetdifficulty]
+    usage: /hm (sin nada muestra la lista)
     aliases: [permadeath]
   hmreload:
     description: Recarga la configuración del plugin
