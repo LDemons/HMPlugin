@@ -29,11 +29,22 @@ public class LivesManager {
     }
 
     public static final int ONE_LIFE_DAY = 75;
+    private static final String OUT_OF_LIVES = "out_of_lives.";
+
+    /** Cuando se quedo sin vidas (ms). Muertos de antes de guardarlo: la ultima vez que estuvieron, ya no pudieron entrar. */
+    public long outOfLivesSince(OfflinePlayer player) {
+        String path = OUT_OF_LIVES + player.getUniqueId();
+        var config = HMPlugin.getInstance().getConfig();
+        return config.contains(path) ? config.getLong(path) : player.getLastSeen();
+    }
 
     /**
      * Establece las vidas de un jugador
      */
     public void setLives(OfflinePlayer player, int lives) {
+        // Momento en que se quedo sin vidas (muerte, inactividad o comando): plazo de la Ultima Oportunidad
+        if (lives <= 0 && getLives(player) > 0)
+            HMPlugin.getInstance().getConfig().set(OUT_OF_LIVES + player.getUniqueId(), System.currentTimeMillis());
         HMPlugin.getInstance().getConfig().set("player_lives." + player.getUniqueId().toString(), lives);
         HMPlugin.getInstance().saveConfig();
         Player online = player.getPlayer();

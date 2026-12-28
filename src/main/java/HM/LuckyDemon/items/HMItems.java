@@ -63,10 +63,14 @@ public class HMItems {
         ItemBuilder item = new ItemBuilder(Material.NETHER_STAR)
                 .name("<aqua>Última Oportunidad")
                 .lore("<gray>Click derecho para darle una última vida a",
-                        "<gold>" + (target == null ? "el jugador de la cabeza" : target.getName()))
+                        "<gold>el jugador de la cabeza")
                 .model("last_chance")
                 .pdc("permadeath_item", "last_chance");
-        return (target == null ? item : item.pdc("last_chance_target", target.getUniqueId().toString())).build();
+        if (target == null) return item.build();
+        String until = new java.text.SimpleDateFormat("dd/MM HH:mm").format(HM.LuckyDemon.events.LastChanceListener.deadline(target));
+        return item.lore("<gray>Click derecho para darle una última vida a", "<gold>" + target.getName(),
+                "<red>Solo sirve hasta el " + until)
+                .pdc("last_chance_target", target.getUniqueId().toString()).build();
     }
 
     /** UUID del jugador al que revive el item, o null. */
