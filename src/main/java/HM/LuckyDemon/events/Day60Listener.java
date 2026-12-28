@@ -111,6 +111,12 @@ public class Day60Listener implements Listener {
         String recipe = recipeKey(e.getRecipe());
         if (recipe == null) return;
         ItemStack[] matrix = e.getInventory().getMatrix();
+        if (recipe.equals("last_chance")) { // el resultado depende de la cabeza del centro
+            org.bukkit.OfflinePlayer dead = matrix.length == 9 && enough(recipe, matrix)
+                    ? LastChanceListener.deadOwner(matrix[4]) : null;
+            e.getInventory().setResult(dead == null ? null : HMItems.createLastChance(dead));
+            return;
+        }
         boolean ok = switch (recipe) {
             case "beginning_relic" -> day() >= 60 && matrix.length == 9 && HMItems.isItem(matrix[4], "end_relic")
                     && enough(recipe, matrix);
@@ -144,6 +150,12 @@ public class Day60Listener implements Listener {
                 () -> craftByHand(recipe, who, inv, result, toInventory));
     }
 
+    /** El Crafter no pasa por onPrepare/onCraft: gastaría 1 de cada cosa y daría el item sin revisar nada. */
+    @EventHandler(ignoreCancelled = true)
+    public void onCrafter(org.bukkit.event.block.CrafterCraftEvent e) {
+        if (recipeKey(e.getRecipe()) != null) e.setCancelled(true);
+    }
+
     private void craftByHand(String recipe, org.bukkit.entity.HumanEntity who,
             org.bukkit.inventory.CraftingInventory inv, ItemStack result, boolean toInventory) {
         // En este tick pudo cerrar la mesa o sacar materiales: se vuelve a mirar
@@ -175,7 +187,7 @@ public class Day60Listener implements Listener {
         if (recipe instanceof org.bukkit.Keyed keyed) {
             String key = keyed.getKey().getKey();
             if (key.equals("beginning_relic") || key.equals("life_orb") || key.equals("hyper_gap_70")
-                    || key.equals("eternal_apple")) return key;
+                    || key.equals("eternal_apple") || key.equals("last_chance")) return key;
             // DÍA 50: la Hyper Golden Apple + pide 8 bloques de oro por casilla (antes, 1)
             if (key.equals("hyper_gap") && GameManager.getInstance().getDay() >= 50) return key;
         }
@@ -190,6 +202,8 @@ public class Day60Listener implements Listener {
         if (item == null || item.getType().isAir()) return 0;
         if (recipe.equals("hyper_gap_70")) return item.getType() == Material.GOLDEN_APPLE ? 64 : 1;
         if (recipe.equals("eternal_apple")) return item.getType() == Material.TOTEM_OF_UNDYING ? 1 : 64;
+        if (recipe.equals("last_chance"))
+            return item.getType() == Material.LAPIS_BLOCK || item.getType() == Material.BLAZE_ROD ? 64 : 1;
         return switch (item.getType()) {
             case DIAMOND_BLOCK -> 32;
             case GOLD_BLOCK -> 8;

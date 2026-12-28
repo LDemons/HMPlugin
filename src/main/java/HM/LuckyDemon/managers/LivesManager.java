@@ -71,6 +71,7 @@ public class LivesManager {
      * Reinicia las vidas de un jugador al máximo
      */
     public void resetLives(OfflinePlayer player) {
+        HMPlugin.getInstance().getConfig().set(HM.LuckyDemon.events.PlayerListener.LAST_CHANCE + player.getUniqueId(), null);
         setLives(player, MAX_LIVES);
     }
 

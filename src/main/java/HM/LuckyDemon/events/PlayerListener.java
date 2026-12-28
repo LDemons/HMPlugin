@@ -85,15 +85,40 @@ public class PlayerListener implements Listener {
             p.playSound(p.getLocation(), Sound.ENTITY_ELDER_GUARDIAN_CURSE, 1f, 0.8f);
         }
         // Si se desconecto durante los 5 s de espectador tras morir, el paso a supervivencia nunca se aplico
-        if (p.getPersistentDataContainer().has(pendingRevive())
-                && HM.LuckyDemon.managers.LivesManager.getInstance().getLives(p) > 0) {
+        backToGame(p);
+        WebhookUtils.sendPlayerEvent("player_join", p);
+    }
+
+    /** config.yml: "pendiente" (ya tiene la vida, falta que vuelva) o "usada". Una sola vez por jugador. */
+    public static final String LAST_CHANCE = "last_chance.";
+
+    private static boolean lastChancePending(Player p) {
+        return "pendiente".equals(HMPlugin.getInstance().getConfig().getString(LAST_CHANCE + p.getUniqueId()));
+    }
+
+    /** Última Oportunidad: vuelve con 1 vida, al momento si está conectado o la próxima vez que entre. */
+    public static void giveLastChance(OfflinePlayer p) {
+        var config = HMPlugin.getInstance().getConfig();
+        config.set(LAST_CHANCE + p.getUniqueId(), "pendiente");
+        // El tiempo que estuvo sin poder entrar no cuenta como inactividad (le quitaría la vida al volver)
+        config.set("inactivity_checked." + p.getUniqueId(), System.currentTimeMillis());
+        HM.LuckyDemon.managers.LivesManager.getInstance().setLives(p, 1); // guarda config.yml
+        if (p.getPlayer() != null) backToGame(p.getPlayer());
+    }
+
+    private static boolean waitsRevive(Player p) {
+        return (p.getPersistentDataContainer().has(pendingRevive()) || lastChancePending(p))
+                && HM.LuckyDemon.managers.LivesManager.getInstance().getLives(p) > 0;
+    }
+
+    private static void backToGame(Player p) {
+        if (waitsRevive(p)) {
             if (HM.LuckyDemon.hmevent.EventManager.holdsDead()) {
                 heldByEvent.putIfAbsent(p.getUniqueId(), Bukkit.getWorlds().get(0).getSpawnLocation());
                 p.setGameMode(GameMode.SPECTATOR);
                 MessageUtils.send(p, "<red>Hay un evento de dificultad en curso: volverás al juego cuando termine.");
             } else revive(p);
         }
-        WebhookUtils.sendPlayerEvent("player_join", p);
     }
 
     // Muertos durante un evento de dificultad: esperan en espectador hasta que acabe, asi el mismo evento no mata
@@ -106,8 +131,7 @@ public class PlayerListener implements Listener {
         for (UUID id : List.copyOf(heldByEvent.keySet())) {
             Player p = Bukkit.getPlayer(id);
             if (p == null) continue; // al entrar, onJoin
-            if (p.getPersistentDataContainer().has(pendingRevive())
-                    && HM.LuckyDemon.managers.LivesManager.getInstance().getLives(p) > 0) revive(p);
+            if (waitsRevive(p)) revive(p);
             else heldByEvent.remove(id);
         }
     }
@@ -117,12 +141,23 @@ public class PlayerListener implements Listener {
         int lives = lm.getLives(player);
         player.getPersistentDataContainer().remove(pendingRevive());
         Location back = heldByEvent.remove(player.getUniqueId());
+        boolean lastChance = lastChancePending(player);
+        if (lastChance) { // quedó volando en espectador: vuelve a su cama o al spawn
+            HMPlugin.getInstance().getConfig().set(LAST_CHANCE + player.getUniqueId(), "usada");
+            HMPlugin.getInstance().saveConfig();
+            back = player.getRespawnLocation();
+            if (back == null) back = Bukkit.getWorlds().get(0).getSpawnLocation();
+        }
         if (back != null) player.teleport(back);
         player.setGameMode(GameMode.SURVIVAL);
         // Vida maxima real (el dia 40 son 12, con 20 fijo saltaba excepcion y no salia la animacion)
         player.setHealth(player.getAttribute(Attribute.MAX_HEALTH).getValue());
         player.setFoodLevel(20);
         player.setSaturation(20.0f);
+        if (lastChance) {
+            MessageUtils.send(player, "<aqua>¡Te dieron una última oportunidad! <gray>Te queda <yellow>1 vida<gray>: no habrá otra.");
+            return;
+        }
         HM.LuckyDemon.utils.HeartAnimation.play(player, lives, lm.getMaxLives());
         MessageUtils.send(player, "<green>¡Has regresado al juego! <gray>Te quedan <yellow>" + lives + " vidas<gray>.");
     }
@@ -1150,7 +1185,8 @@ public class PlayerListener implements Listener {
                     MessageUtils.send(player, "<gray>Te quedan 20 segundos para despedirte...");
                     // 20 s en espectador: titulo (5 s), animacion (~4 s) y un rato para mirar antes de la expulsion
                     Bukkit.getScheduler().runTaskLater(HMPlugin.getInstance(), () -> {
-                        player.kick(MessageUtils.format(NO_LIVES_KICK));
+                        // Pudo recibir la Última Oportunidad en estos 20 s
+                        if (livesManager.getLives(player) <= 0) player.kick(MessageUtils.format(NO_LIVES_KICK));
                     }, 400L);
                 }
             }

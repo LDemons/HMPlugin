@@ -58,6 +58,23 @@ public class HMItems {
                 .build();
     }
 
+    /** Última Oportunidad (LastChanceListener). target null: solo para registrar la receta. */
+    public static ItemStack createLastChance(org.bukkit.OfflinePlayer target) {
+        ItemBuilder item = new ItemBuilder(Material.NETHER_STAR)
+                .name("<aqua>Última Oportunidad")
+                .lore("<gray>Click derecho para darle una última vida a",
+                        "<gold>" + (target == null ? "el jugador de la cabeza" : target.getName()))
+                .model("last_chance")
+                .pdc("permadeath_item", "last_chance");
+        return (target == null ? item : item.pdc("last_chance_target", target.getUniqueId().toString())).build();
+    }
+
+    /** UUID del jugador al que revive el item, o null. */
+    public static String lastChanceTarget(ItemStack item) {
+        return item.getItemMeta().getPersistentDataContainer().get(new org.bukkit.NamespacedKey(
+                HM.LuckyDemon.HMPlugin.getInstance(), "last_chance_target"), org.bukkit.persistence.PersistentDataType.STRING);
+    }
+
     /** TNT Encantada: la que llevan los Allays Explosivos (desde el día 70 la sueltan). Sirve para la Antibombas. */
     public static ItemStack createEnchantedTnt() {
         ItemStack tnt = new ItemBuilder(Material.TNT)

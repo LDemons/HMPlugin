@@ -84,7 +84,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             MessageUtils.send(sender,
                     "<yellow>/hm creditos [prueba] [cancion] | parar <white>- Lanza los créditos finales; prueba = con 10 jugadores inventados <gray>(Solo OP)");
             MessageUtils.send(sender,
-                    "<yellow>/hm evento [id|forzar|parar] <white>- Lanza un evento de dificultad (al azar o ese; forzar = como uno natural del dia) o acaba los activos <gray>(Solo OP)");
+                    "<yellow>/hm evento [id|forzar|parar|lista] <white>- Lanza un evento de dificultad (al azar o ese; forzar = como uno natural del dia), acaba los activos o muestra cuales ya salieron <gray>(Solo OP)");
             return true;
         }
 
@@ -96,6 +96,10 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             HM.LuckyDemon.hmevent.EventManager events = HM.LuckyDemon.hmevent.EventManager.get();
             if (args.length > 1 && args[1].equalsIgnoreCase("parar")) {
                 events.cancelAll();
+                return true;
+            }
+            if (args.length > 1 && args[1].equalsIgnoreCase("lista")) {
+                events.sendList(sender);
                 return true;
             }
             if (args.length > 1 && args[1].equalsIgnoreCase("forzar")) {
@@ -818,6 +822,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                 List<String> ids = new ArrayList<>(HM.LuckyDemon.hmevent.EventManager.get().ids());
                 ids.add("parar");
                 ids.add("forzar");
+                ids.add("lista");
                 return ids.stream().filter(s -> s.startsWith(args[1].toLowerCase())).collect(Collectors.toList());
             }
             if (subcommand.equals("creditos") && sender.isOp()) {

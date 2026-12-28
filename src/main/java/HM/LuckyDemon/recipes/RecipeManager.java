@@ -14,6 +14,7 @@ public class RecipeManager {
                 registerRelics();
                 registerLifeOrb();
                 registerGaps();
+                registerLastChance();
                 registerSkullToNotch(); // DÍA 20
                 registerChorusToDragonBreath(); // DÍA 40
                 registerShulkerBoxToShells(); // DÍA 40 (Day40CraftListener la bloquea antes del 40 o con la caja llena)
@@ -98,6 +99,17 @@ public class RecipeManager {
                                 'D', Material.DIAMOND, 'G', Material.GOLD_INGOT, 'B', Material.BONE_BLOCK,
                                 'R', Material.BLAZE_ROD, 'S', Material.HEART_OF_THE_SEA, 'E', Material.END_STONE,
                                 'N', Material.NETHER_BRICKS, 'O', Material.OBSIDIAN, 'L', Material.LAPIS_BLOCK);
+        }
+
+        /** Última Oportunidad: Day60Listener mira la cabeza (de un jugador sin vidas) y pide 64 de lapislázuli y varas. */
+        private static void registerLastChance() {
+                registerShaped("last_chance", HMItems.createLastChance(null),
+                                "LSB",
+                                "DHT",
+                                "BCL",
+                                'L', Material.LAPIS_BLOCK, 'S', Material.HEART_OF_THE_SEA, 'B', Material.BLAZE_ROD,
+                                'D', Material.MUSIC_DISC_PIGSTEP, 'H', Material.PLAYER_HEAD, 'T', Material.TURTLE_HELMET,
+                                'C', Material.RECOVERY_COMPASS);
         }
 
         private static void registerGaps() {

@@ -405,7 +405,7 @@ def build_pack(frames, out_zip):
 
     # Items planos (texturas del pack PERMADEATH V2.8). Las piezas de armadura (V1.8) son grises y se tinen con el
     # color del cuero, igual que en el original: el plugin las tine de rojo
-    for name in ["life_orb", "end_relic", "beginning_relic"] + [
+    for name in ["life_orb", "end_relic", "beginning_relic", "last_chance"] + [
             f"infernal_netherite_{p}" for p in ("helmet", "chestplate", "leggings", "boots")]:
         put(f"assets/{NAMESPACE}/textures/item/{name}.png", (tex / f"{name}.png").read_bytes())
         put(f"assets/{NAMESPACE}/models/item/{name}.json",

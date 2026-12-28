@@ -76,6 +76,7 @@ public class HMPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new HM.LuckyDemon.events.CelestialLifeListener(), this);
         getServer().getPluginManager().registerEvents(new HM.LuckyDemon.events.Day50Listener(), this);
         getServer().getPluginManager().registerEvents(new HM.LuckyDemon.events.Day60Listener(), this);
+        getServer().getPluginManager().registerEvents(new HM.LuckyDemon.events.LastChanceListener(), this);
         getServer().getPluginManager().registerEvents(new HM.LuckyDemon.events.Day70Listener(), this);
         getServer().getPluginManager().registerEvents(new HM.LuckyDemon.events.Day80Listener(), this);
         getServer().getPluginManager().registerEvents(new HM.LuckyDemon.utils.TimerBoard(), this);

@@ -192,7 +192,8 @@ public final class EventManager implements Listener {
         List<HMEvent> list = day >= REPEAT_DAY ? combo() : pickWeighted(day).map(List::of).orElse(List.of());
         if (list.isEmpty()) return false;
         lastFire = System.currentTimeMillis();
-        if (day < REPEAT_DAY) list.forEach(e -> used.add(e.id));
+        // Desde el 75 se repiten: ahi solo sirve para /hm evento lista
+        list.stream().filter(e -> !used.contains(e.id)).forEach(e -> used.add(e.id));
         save();
         launch(list);
         return true;
@@ -490,6 +491,21 @@ public final class EventManager implements Listener {
         launchId++;
         launching = false;
         stopAll();
+    }
+
+    /** /hm evento lista: todos por dificultad; tachados los que ya salieron (los lanzados a mano con su id no cuentan). */
+    public void sendList(org.bukkit.command.CommandSender to) {
+        MessageUtils.send(to, "<gold><bold>Eventos de dificultad</bold> <gray>(ya salieron " + events.keySet().stream()
+                .filter(used::contains).count() + " de " + events.size() + ")");
+        String[] titles = {"<green>Fáciles", "<yellow>Medianos", "<red>Difíciles"};
+        for (int tier = HMEvent.EASY; tier <= HMEvent.HARD; tier++) {
+            int t = tier;
+            MessageUtils.send(to, titles[tier] + ": " + events.values().stream().filter(e -> e.tier == t)
+                    .map(e -> "<hover:show_text:'<gray>" + e.id + " (días " + e.minDay + " a " + e.maxDay + ")'>"
+                            + (used.contains(e.id) ? "<dark_gray><st>" + e.name + "</st></dark_gray>" : "<white>" + e.name + "</white>")
+                            + "</hover>")
+                    .collect(java.util.stream.Collectors.joining("<gray>, </gray>")));
+        }
     }
 
     public Set<String> ids() {
