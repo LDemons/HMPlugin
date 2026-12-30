@@ -1,6 +1,7 @@
 package HM.LuckyDemon.events;
 
 import HM.LuckyDemon.HMPlugin;
+import HM.LuckyDemon.labyrinth.Maze;
 import HM.LuckyDemon.managers.GameManager;
 import HM.LuckyDemon.managers.LivesManager;
 import HM.LuckyDemon.managers.Participants;
@@ -27,11 +28,14 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffectType;
 
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Logros propios del server. Son logros nativos (menu L y aviso arriba a la derecha) con un criterio
@@ -86,6 +90,13 @@ public class AchievementListener implements Listener {
                 "Termina la pelea contra el Permadeath Demon sin perder la vida celestial", "challenge", before(30)));
         defs.put("tu_jueguito", child("minecraft:clock", "Tu jueguito me la pelo",
                 "Sobrevive 10 eventos seguidos sin morir", "challenge"));
+        defs.put("david_y_goliat", child("minecraft:bow", "David y Goliat", "Mata a un Gigante", "goal", before(50)));
+        defs.put("levantate_y_anda", child("minecraft:recovery_compass", "Levántate y anda",
+                "Revive a alguien con la Última Oportunidad", "challenge"));
+        // Un criterio por sala: el menu L muestra el progreso (n/6) y el juego lo guarda
+        defs.put("tour_completo", child("minecraft:filled_map", "Tour completo",
+                "Pisa las 6 salas gigantes de The Labyrinth", "challenge", before(70),
+                Arrays.stream(Maze.Room.values()).map(Enum::name).toList()));
         // Secretos (Nacho): no salen en el menu L hasta conseguirlos
         defs.put("auuuuuu", child("minecraft:wolf_spawn_egg", "AUUUUUU",
                 "Mira a la luna cuando no debías", "task", true));
@@ -95,6 +106,10 @@ public class AchievementListener implements Listener {
                 "Sé el campeón del HM", "challenge", true));
         defs.put("lo_viste", child("minecraft:player_head", "¿Lo viste?",
                 "Ve a Herobrine", "goal", true));
+        defs.put("bro", child("minecraft:end_portal_frame", "Bro...?",
+                "Entra al portal de The Beginning antes de tiempo", "task", true));
+        defs.put("mi_playa_es", child("minecraft:sand", "Mi playa es",
+                "Pisa un chunk mientras se convierte en arena", "goal", true));
 
         Map<net.kyori.adventure.key.Key, String> toLoad = new LinkedHashMap<>();
         defs.forEach((id, json) -> {
@@ -110,7 +125,7 @@ public class AchievementListener implements Listener {
 
     // Los que spoilean una mecanica quedan ocultos hasta su dia (se mira al arrancar: el cambio de dia a las 00:00
     // se ve al reiniciar, porque un logro cargado no se puede quitar de memoria)
-    private static final int[] REVEAL_DAYS = {20, 30, 40, 50};
+    private static final int[] REVEAL_DAYS = {20, 30, 40, 50, 70};
     private static int registeredDay;
 
     private static boolean before(int day) {
@@ -135,12 +150,17 @@ public class AchievementListener implements Listener {
     }
 
     private static String child(String icon, String title, String desc, String frame, boolean hidden) {
+        return child(icon, title, desc, frame, hidden, List.of(CRITERION));
+    }
+
+    private static String child(String icon, String title, String desc, String frame, boolean hidden, List<String> criteria) {
         return """
                 {"parent":"hmplugin:root",
-                 "criteria":{"%s":{"trigger":"minecraft:impossible"}},
+                 "criteria":{%s},
                  "display":{"icon":{"id":"%s"},"title":{"text":"%s"},"description":{"text":"%s"},
                    "frame":"%s","show_toast":true,"announce_to_chat":true,"hidden":%s}}"""
-                .formatted(CRITERION, icon, title, desc, frame, hidden);
+                .formatted(criteria.stream().map(c -> "\"" + c + "\":{\"trigger\":\"minecraft:impossible\"}")
+                        .collect(Collectors.joining(",")), icon, title, desc, frame, hidden);
     }
 
     public static boolean has(Player p, String id) {
@@ -149,10 +169,19 @@ public class AchievementListener implements Listener {
     }
 
     public static void grant(Player p, String id) {
+        grant(p, id, CRITERION);
+    }
+
+    /** Desde LabyrinthManager: el jugador está en una sala gigante. */
+    public static void visitedRoom(Player p, Maze.Room room) {
+        grant(p, "tour_completo", room.name());
+    }
+
+    private static void grant(Player p, String id, String criterion) {
         Advancement adv = Bukkit.getAdvancement(key(id));
         if (adv == null) return;
         AdvancementProgress progress = p.getAdvancementProgress(adv);
-        if (!progress.isDone()) progress.awardCriteria(CRITERION);
+        if (!progress.isDone()) progress.awardCriteria(criterion);
     }
 
     // --- ¿Quién necesita ver? ---
@@ -170,6 +199,7 @@ public class AchievementListener implements Listener {
         Player killer = e.getEntity().getKiller();
         if (killer == null) return;
         if (HMPlugin.getInstance().getDifficultyManager().isSupernovaCat(e.getEntity())) grant(killer, "nau");
+        if (e.getEntity().getPersistentDataContainer().has(key("hm_giant"))) grant(killer, "david_y_goliat");
         if (!(e.getEntity() instanceof Enemy)) return;
         Long until = batBlindUntil.get(killer.getUniqueId());
         if (until != null && until > System.currentTimeMillis() && killer.hasPotionEffect(PotionEffectType.BLINDNESS)) {

@@ -290,6 +290,9 @@ public class Day70Listener implements Listener {
                 }
             }
         }.runTaskTimer(HMPlugin.getInstance(), 0L, 1L);
+        for (org.bukkit.entity.Entity en : chunk.getEntities()) {
+            if (en instanceof Player inside) AchievementListener.grant(inside, "mi_playa_es");
+        }
         MessageUtils.send(p, "<yellow>El chunk entero se está convirtiendo en arena...");
         w.playSound(p.getLocation(), Sound.BLOCK_SAND_BREAK, 2f, 0.5f);
     }

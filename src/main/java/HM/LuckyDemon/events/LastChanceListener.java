@@ -56,6 +56,7 @@ public class LastChanceListener implements Listener {
         }
         item.subtract();
         PlayerListener.giveLastChance(target);
+        AchievementListener.grant(p, "levantate_y_anda");
         Bukkit.broadcast(MessageUtils.format("<aqua>✦ <white>" + p.getName() + "</white> le ha dado una última oportunidad de vida a <gold><bold>"
                 + target.getName() + "</bold><aqua> ✦"));
         for (Player online : Bukkit.getOnlinePlayers()) {

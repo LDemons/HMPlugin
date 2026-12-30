@@ -200,7 +200,13 @@ public class LabyrinthManager implements Listener {
         for (Player p : world.getPlayers()) {
             // Dentro del laberinto siempre se tiene Speed III (se renueva cada 10 ticks; al salir se acaba solo)
             p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 40, 2, true, false));
-            if (p.isGliding() && roomAt(p.getLocation()) != null) p.setGliding(false); // entró planeando
+            Maze.Room kind = roomAt(p.getLocation());
+            if (kind != null) {
+                if (p.isGliding()) p.setGliding(false); // entró planeando
+                if (p.getGameMode() != org.bukkit.GameMode.SPECTATOR) {
+                    HM.LuckyDemon.events.AchievementListener.visitedRoom(p, kind);
+                }
+            }
             int pcx = p.getLocation().getBlockX() >> 4, pcz = p.getLocation().getBlockZ() >> 4;
             for (int cx = pcx - 2; cx <= pcx + 2; cx++) {
                 for (int cz = pcz - 2; cz <= pcz + 2; cz++) {

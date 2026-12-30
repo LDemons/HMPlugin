@@ -302,10 +302,12 @@ Salen en el menu de logros (tecla L), pestana **HM**. Los que adelantan una meca
 - **Oe paren la wea**: ten Hambre, Debilidad y Ceguera a la vez.
 - **Duro como la piedra**: sobrevive a 3 explosiones en menos de 1 minuto.
 - **Tu jueguito me la pelo**: sobrevive 10 eventos seguidos sin morir.
+- **Levántate y anda**: revive a alguien con la Última Oportunidad.
 - Desde el dia 20: **Pa los highlights**: mata a un mob hostil mientras estas ciego por un murcielago.
 - Desde el dia 30: **Ruleta rusa**: usa 10 totems seguidos sin que falle ninguno. **Plot Armor**: termina la pelea contra el Permadeath Demon sin perder la vida celestial.
 - Desde el dia 40: **Ahorro de Espacio**: sobrevive 2 dias seguidos sin tener la Reliquia del Fin ni la del Comienzo. **Ñau**: mata un Gato Supernova antes de que explote.
-- Desde el dia 50: **Aaah Oso de mierda**: sobrevive a la explosion de un oso polar.
+- Desde el dia 50: **Aaah Oso de mierda**: sobrevive a la explosion de un oso polar. **David y Goliat**: mata a un Gigante.
+- Desde el dia 70: **Tour completo**: pisa las 6 salas gigantes de The Labyrinth (el menu muestra cuantas llevas).
 - Y algunos logros secretos que no salen en el menu hasta conseguirlos.
 
 ## Stats

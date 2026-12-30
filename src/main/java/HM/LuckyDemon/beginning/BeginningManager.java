@@ -219,6 +219,7 @@ public class BeginningManager implements Listener {
             if (!p.isOnline() || p.isDead()) return;
             int day = GameManager.getInstance().getDay();
             if (day < ENTER_DAY) {
+                AchievementListener.grant(p, "bro");
                 p.setHealth(0);
                 Bukkit.broadcast(MessageUtils.format("<red><bold>" + p.getName()
                         + " intentó entrar a The Beginning antes de tiempo."));
