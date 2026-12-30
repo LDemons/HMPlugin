@@ -108,7 +108,9 @@ public class RecipeManager {
                                 "DHT",
                                 "BCL",
                                 'L', Material.LAPIS_BLOCK, 'S', Material.HEART_OF_THE_SEA, 'B', Material.BLAZE_ROD,
-                                'D', Material.MUSIC_DISC_PIGSTEP, 'H', Material.PLAYER_HEAD, 'T', Material.TURTLE_HELMET,
+                                'D', new org.bukkit.inventory.RecipeChoice.MaterialChoice(Material.MUSIC_DISC_PIGSTEP,
+                                                Material.TOTEM_OF_UNDYING),
+                                'H', Material.PLAYER_HEAD, 'T', Material.TURTLE_HELMET,
                                 'C', Material.RECOVERY_COMPASS);
         }
 
