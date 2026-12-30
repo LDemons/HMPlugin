@@ -84,7 +84,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             MessageUtils.send(sender,
                     "<yellow>/hm creditos [prueba] [cancion] | parar <white>- Lanza los créditos finales; prueba = con 10 jugadores inventados <gray>(Solo OP)");
             MessageUtils.send(sender,
-                    "<yellow>/hm evento [id|forzar|parar|lista] <white>- Lanza un evento de dificultad (al azar o ese; forzar = como uno natural del dia), acaba los activos o muestra cuales ya salieron <gray>(Solo OP)");
+                    "<yellow>/hm evento [id|forzar [id]|parar|lista] <white>- Lanza un evento de dificultad (al azar o ese; forzar = como uno natural del dia o ese, y lo quita del sorteo), acaba los activos o muestra cuales ya salieron <gray>(Solo OP)");
             return true;
         }
 
@@ -103,7 +103,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
             if (args.length > 1 && args[1].equalsIgnoreCase("forzar")) {
-                String error = events.launchForced();
+                String error = events.launchForced(args.length > 2 ? args[2] : null);
                 if (error != null) MessageUtils.send(sender, "<red>" + error);
                 return true;
             }
@@ -815,6 +815,10 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                     .filter(sub -> sub.toLowerCase().startsWith(args[0].toLowerCase()))
                     .collect(Collectors.toList());
         }
+
+        if (args.length == 3 && args[0].equalsIgnoreCase("evento") && args[1].equalsIgnoreCase("forzar") && sender.isOp())
+            return HM.LuckyDemon.hmevent.EventManager.get().ids().stream()
+                    .filter(s -> s.startsWith(args[2].toLowerCase())).collect(Collectors.toList());
 
         if (args.length == 2) {
             String subcommand = args[0].toLowerCase();

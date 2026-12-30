@@ -199,11 +199,19 @@ public final class EventManager implements Listener {
         return true;
     }
 
-    /** /hm evento forzar: como uno natural (al azar segun el dia, sale de la lista) y gasta la tanda del dia si quedaba. */
-    public String launchForced() {
+    /**
+     * /hm evento forzar [id]: como uno natural (al azar segun el dia, sale de la lista) y gasta la tanda del dia si
+     * quedaba. Con id lanza ese aunque no toque ese dia o ya haya salido.
+     */
+    public String launchForced(String id) {
         if (launching || EventSlot.isSpinning()) return "Ya hay un evento de dificultad girando.";
         int day = GameManager.getInstance().getDay();
-        if (!fireNatural(day)) return "No queda ningún evento para el día " + day + ".";
+        if (id != null) {
+            String error = launchManual(id);
+            if (error != null) return error;
+            if (!used.contains(id.toLowerCase())) used.add(id.toLowerCase());
+            lastFire = System.currentTimeMillis();
+        } else if (!fireNatural(day)) return "No queda ningún evento para el día " + day + ".";
         tandas = Math.max(0, tandas - 1);
         save();
         return null;
